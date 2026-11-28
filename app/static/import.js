@@ -1,6 +1,9 @@
 
 (async()=>{
  await identify();
+ const periodFields=id=>{const p=document.getElementById(id+'Period'),i=document.getElementById(id+'Index');const update=()=>{const n={all:1,year:1,week:52,month:12,quarter:4}[p.value];i.replaceChildren(...Array.from({length:n},(_,k)=>new Option(k+1,k+1)));i.disabled=n===1};p.onchange=update;update();return ()=>({period:p.value,period_index:i.value})};
+ const agencyScope=periodFields('agencyImport'),totalScope=periodFields('totalImport');
+ const appendScope=(form,scope)=>Object.entries(scope).forEach(([k,v])=>form.append(k,v));
  if(!['admin','editor'].includes(SESSION.role)){location.href='/bang-dieu-hanh';return}
  document.querySelector('#admin-panel').style.display=SESSION.role==='admin'?'block':'none';
  document.querySelector('#review-link').style.display=SESSION.role==='admin'?'':'none';
@@ -12,7 +15,7 @@
  document.querySelector('#upload-agency').onsubmit=async ev=>{
   ev.preventDefault(); const file=document.querySelector('#agency-file').files[0];if(!file)return;
   if(file.size>10*1024*1024){msg('Tệp Excel lớn hơn 10 MB',true);return}
-  let fd=new FormData();fd.append('file',file);fd.append('action','preview');
+  const selectedScope=agencyScope();let fd=new FormData();appendScope(fd,selectedScope);fd.append('file',file);fd.append('action','preview');
   const btn=ev.target.querySelector('button');btn.disabled=true;msg('Đang kiểm tra biểu Excel và số liệu các tuần...');
   try{
    let res=await fetch('/api/import-don-vi',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:fd,credentials:'same-origin'});
@@ -24,7 +27,7 @@
    area.appendChild(confirm);
    confirm.onclick=async()=>{
     if(data.overwrite_cells&&!window.confirm(`Có ${data.overwrite_cells} ô đã lưu sẽ được thay đổi. Anh/chị xác nhận?`))return;
-    let send=new FormData();send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
+    let send=new FormData();appendScope(send,selectedScope);send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
     confirm.disabled=true;
     try{let response=await fetch('/api/import-don-vi',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:send,credentials:'same-origin'});let j=await response.json();if(!response.ok)throw Error(j.detail||'Nạp lỗi');msg(j.message+' – '+j.changed_cells+' ô; '+j.affected_weeks.length+' tuần.');area.replaceChildren();}
     catch(e){msg(e.message,true)}finally{confirm.disabled=false}
@@ -35,9 +38,9 @@
  adminForm.onsubmit=async e=>{
   e.preventDefault();let file=document.querySelector('#file').files[0];if(!file)return;
   const btn=e.target.querySelector('button');btn.disabled=true;
-  let previewToken='';
+  let previewToken='';const selectedScope=totalScope();
   const fetchImport=async action=>{
-    let form=new FormData();form.append('file',file);form.append('action',action);if(action==='commit'){form.append('confirm','yes');form.append('preview_token',previewToken);}
+    let form=new FormData();appendScope(form,selectedScope);form.append('file',file);form.append('action',action);if(action==='commit'){form.append('confirm','yes');form.append('preview_token',previewToken);}
     let r=await fetch('/api/import-xlsx',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:form,credentials:'same-origin'});
     let j=await r.json();if(!r.ok)throw Error(j.detail||'Lỗi nạp file');return j;
   };
