@@ -1367,6 +1367,44 @@ async def v21_restore(backup_id:int,request:Request,db=Depends(getdb)):
     r.restored=True;add_audit(db,u.username,'Khôi phục kỳ báo cáo',f'Backup {backup_id}')
     db.commit();return {'ok':True,'message':'Đã khôi phục bản sao'}
 
+
+class TypographySetting(Base):
+    __tablename__='typography_settings'
+    id=Column(Integer,primary_key=True)
+    config=Column(Text,nullable=False,default='{}')
+
+def v21_validate_typography(data):
+    if not isinstance(data,dict) or set(data)-{'desktop','mobile','tv'}:raise HTTPException(422,'Cấu hình thiết bị không hợp lệ')
+    result={}
+    for device,items in data.items():
+        if not isinstance(items,dict) or len(items)>300:raise HTTPException(422,'Quá nhiều vị trí tùy chỉnh')
+        result[device]={}
+        for key,style in items.items():
+            if not isinstance(key,str) or len(key)>300 or not re.fullmatch(r'[a-zA-Z0-9_:.#> -]+',key):raise HTTPException(422,'Vị trí không hợp lệ')
+            if not isinstance(style,dict) or set(style)-{'font','size','weight','color','italic','align','underline','spacing'}:raise HTTPException(422,'Kiểu chữ không hợp lệ')
+            for name,value in style.items():
+                valid=(name=='font' and value in ('system','Arial','Tahoma','Times New Roman','Verdana','Georgia')) or (name=='size' and type(value)==int and 8<=value<=96) or (name=='weight' and type(value)==int and value in (300,400,500,600,700,800,900)) or (name=='color' and isinstance(value,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',value)) or (name in ('italic','underline') and type(value)==bool) or (name=='align' and value in ('left','center','right')) or (name=='spacing' and type(value)==int and -1<=value<=8)
+                if not valid:raise HTTPException(422,'Thuộc tính chữ không hợp lệ: '+name)
+            result[device][key]=style
+    return result
+
+@app.get('/api/typography')
+def v21_typography_get(request:Request,db=Depends(getdb)):
+    auth(request,db);r=db.get(TypographySetting,1)
+    return {'config':json.loads(r.config) if r else {}}
+
+@app.post('/api/typography')
+async def v21_typography_save(request:Request,db=Depends(getdb)):
+    verify_csrf(request);u=admin(request,db);p=await request.json()
+    data=v21_validate_typography(p.get('config'))
+    r=db.get(TypographySetting,1)
+    old=json.loads(r.config) if r else {}
+    if p.get('previous')!=old:raise HTTPException(409,'Cấu hình đã thay đổi. Tải lại trước khi lưu')
+    if not r:r=TypographySetting(id=1);db.add(r)
+    r.config=json.dumps(data,ensure_ascii=False)
+    add_audit(db,u.username,'Cài đặt kiểu chữ','Cấu hình từng vị trí theo thiết bị')
+    db.commit();return {'config':data}
+
 @app.get('/nhat-ky')
 def audit_page(request:Request,db=Depends(getdb)):
     u=current(request,db)
