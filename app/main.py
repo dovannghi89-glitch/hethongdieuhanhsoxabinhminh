@@ -754,6 +754,19 @@ def excel_agencies(request:Request,db=Depends(getdb)):
     return {'agencies':entries if u.role=='admin' else [e for e in entries if e['code']==u.agency],
             'role':u.role,'agency':u.agency,'years':YEARS}
 
+
+def v21_weeks(scope, index):
+    from .core import WEEKS
+    limits={'all':1,'year':1,'week':52,'month':12,'quarter':4}
+    if scope not in limits or type(index)!=int or not 1<=index<=limits[scope]:
+        raise HTTPException(422,'Kỳ báo cáo không hợp lệ')
+    return [int(w['week']) for w in WEEKS if scope in ('all','year') or int(w[scope])==index]
+
+def v21_import_weeks(form):
+    try:index=int(form.get('period_index','1'))
+    except (ValueError,TypeError):raise HTTPException(422,'Kỳ không hợp lệ')
+    return v21_weeks(str(form.get('period','all')),index)
+
 @app.post('/api/import-don-vi')
 async def import_agency_xlsx(request:Request,db=Depends(getdb)):
     verify_csrf(request)
@@ -826,6 +839,8 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
                 except (ValueError,InvalidOperation):
                     raise HTTPException(422,f'{metric} – tuần {week}: số không hợp lệ')
             entries.append((week,metric,val))
+    selected_weeks=v21_import_weeks(form)
+    entries=[e for e in entries if e[0] in selected_weeks]
     if not found:raise HTTPException(422,'Không có mã chỉ tiêu hợp lệ trong file Excel')
     missing_codes=[m for m in allowed if m not in found]
     if not entries:
@@ -845,7 +860,7 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
         changed.append((week,metric,value))
     if blocked:
         raise HTTPException(409,'Các tuần đã gửi/duyệt bị khóa: '+', '.join(sorted(set(blocked))[:10])+'. Liên hệ quản trị để mở lại')
-    state={'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
+    state={'selected_weeks':selected_weeks,'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
                        old_map[(w,c)].note if (w,c) in old_map else None,
                        old_map[(w,c)].modified_at.isoformat() if (w,c) in old_map and old_map[(w,c)].modified_at else None)
                       for w,c,_ in entries],
@@ -906,11 +921,15 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     except ValueError:raise HTTPException(422,'Chưa chọn năm ở K95 hoặc tuần chốt tại K94')
     checked_period(year,week)
     from .core import WEEKS
+    selected_weeks=v21_import_weeks(form)
     all_entries=[];targets=[]
     for i,m in enumerate(META['indicators'],start=2):
+        if not base.get(f'A{i}'):
+            if any(base.get(f'{w["col"]}{i}') is not None for w in WEEKS):raise HTTPException(422,f'Thiếu mã tại A{i}')
+            continue
         if base.get(f'A{i}')!=m['id']:raise HTTPException(422,f'Sai thứ tự mã chỉ tiêu tại A{i}: cần {m["id"]}')
         code=m['id'];agency=METRICS[code]['agency_code']
-        if base.get(f'F{i}'):
+        if str(form.get('period','all'))=='all' and base.get(f'F{i}'):
             targets.append((code,base[f'F{i}']))
         for weekcol in WEEKS:
             value=base.get(f'{weekcol["col"]}{i}')
@@ -925,7 +944,11 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
             ('Nhân sự cơ quan','staff','NS',[('D','cadres'),('E','civil'),('F','public'),('G','other'),('I','quota')])]
     for sheet,group,prefix,fields in detail:
         cells=book.get(sheet) or {}
+        if not cells:continue
         for idx,item in enumerate(ROSTER[group],start=2):
+            if not cells.get(f'A{idx}'):
+                if any(cells.get(f'{col}{idx}') is not None for col,_ in fields):raise HTTPException(422,f'{sheet}!A{idx}: thiếu mã')
+                continue
             if cells.get(f'A{idx}')!=item['id']:raise HTTPException(422,f'{sheet}!A{idx}: mã đơn vị không đúng')
             for col,field in fields:
                 value=cells.get(f'{col}{idx}')
@@ -940,6 +963,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
                 code=f'HN:{typ}:{field}';all_entries.append(('VPDU',week,code,value))
     # Admin-only aggregate upload: preview then explicit confirm; the admin's
     # successful commit publishes immediately, whereas editor uploads still wait.
+    all_entries=[e for e in all_entries if e[1] in selected_weeks and str(e[3]).strip()!='']
     groups={(a,w) for a,w,_,_ in all_entries}
     from decimal import Decimal
     validated=[]
@@ -968,7 +992,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     existing_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
     target_changes=[(code,txt) for code,txt in targets if str(txt).strip() and existing_targets.get(code)!=str(txt).strip()]
     action=str(form.get('action','preview'))
-    state={'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
+    state={'selected_weeks':selected_weeks,'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].note if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].modified_at.isoformat() if (a,w,c) in old_map and old_map[(a,w,c)].modified_at else None)
                       for a,w,c,_ in validated],
@@ -1248,6 +1272,138 @@ async def admin_data_change(request:Request,db=Depends(getdb)):
                               if report and report.status=='approved' else
                               'Đã lưu thay đổi; báo cáo vẫn chờ duyệt theo trạng thái hiện có.'),
             'report_status':report.status if report else 'missing'}
+
+
+# V2.1: scoped reset, backup retained in database, collision-safe restore.
+class PeriodBackup(Base):
+    __tablename__='period_backups'
+    id=Column(Integer,primary_key=True)
+    created=Column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc),nullable=False)
+    actor=Column(String(100),nullable=False)
+    reason=Column(String(500),nullable=False)
+    payload=Column(Text,nullable=False)
+    restored=Column(Boolean,default=False,nullable=False)
+
+def v21_scope(db,p,lock=False):
+    scope=str(p.get('period',''))
+    try:year=int(p.get('year',0));index=int(p.get('index',1))
+    except (ValueError,TypeError):raise HTTPException(422,'Năm/kỳ không hợp lệ')
+    agency=str(p.get('agency',''))
+    if agency!='ALL' and agency!='ADMIN' and agency not in AGENCY_NAME:raise HTTPException(422,'Đơn vị không hợp lệ')
+    if scope!='all' and year not in YEARS:raise HTTPException(422,'Năm không hợp lệ')
+    weeks=v21_weeks(scope,index)
+    def rows(model):
+        q=select(model).where(model.week.in_(weeks))
+        if scope!='all':q=q.where(model.year==year)
+        if agency!='ALL':q=q.where(model.agency==agency)
+        q=q.order_by(model.id)
+        return db.scalars(q.with_for_update() if lock else q).all()
+    entries=rows(Entry);reports=rows(Report)
+    def pack(r,fields):
+        return {f:(getattr(r,f).isoformat() if isinstance(getattr(r,f),datetime) else getattr(r,f)) for f in fields}
+    data={'scope':{'period':scope,'year':year,'index':index,'agency':agency,'weeks':weeks},
+          'entries':[pack(e,('year','week','agency','code','value','note','modified_by','modified_at')) for e in entries],
+          'reports':[pack(r,('year','week','agency','status','submitted_at','reviewed_at','reviewed_by','note')) for r in reports]}
+    return data,entries,reports
+
+@app.post('/api/admin/period-reset')
+async def v21_reset(request:Request,db=Depends(getdb)):
+    verify_csrf(request);u=admin(request,db);p=await request.json()
+    action=p.get('action','preview')
+    if action not in ('preview','commit'):raise HTTPException(422,'Thao tác không hợp lệ')
+    data,entries,reports=v21_scope(db,p,action=='commit')
+    token=excel_preview_token(u,b'period-reset-v21',data)
+    result={'entries':len(entries),'reports':len(reports),'weeks':data['scope']['weeks'],'token':token}
+    if action=='preview':return result
+    if p.get('confirm')!='XOA DU LIEU':raise HTTPException(422,'Chưa xác nhận xóa')
+    reason=str(p.get('reason','')).strip()
+    if not 8<=len(reason)<=500:raise HTTPException(422,'Lý do từ 8 đến 500 ký tự')
+    try:valid=ph.verify(u.password_hash,str(p.get('password','')))
+    except VerificationError:valid=False
+    if not valid:raise HTTPException(403,'Mật khẩu không đúng')
+    if not secrets.compare_digest(str(p.get('token','')),token):raise HTTPException(409,'Dữ liệu đã thay đổi, xem trước lại')
+    if not entries and not reports:return {**result,'message':'Không có dữ liệu cần xóa'}
+    backup=PeriodBackup(actor=u.username,reason=reason,payload=json.dumps(data,ensure_ascii=False));db.add(backup);db.flush()
+    for e in entries:
+        save_entry_change(db,u,e.year,e.week,e.agency,e.code,'delete',reason,e.value,e.note,None,None);db.delete(e)
+    for r in reports:db.delete(r)
+    add_audit(db,u.username,'Xóa kỳ báo cáo',f'Backup {backup.id}; {len(entries)} ô; {len(reports)} báo cáo')
+    db.commit()
+    return {**result,'backup_id':backup.id,'message':'Đã xóa đúng phạm vi và lưu bản sao dự phòng'}
+
+@app.get('/api/admin/period-backups')
+def v21_backups(request:Request,db=Depends(getdb)):
+    admin(request,db)
+    rows=db.scalars(select(PeriodBackup).order_by(PeriodBackup.id.desc()).limit(100)).all()
+    return {'backups':[{'id':r.id,'actor':r.actor,'created':r.created.isoformat(),'reason':r.reason,'restored':r.restored,'scope':json.loads(r.payload)['scope']} for r in rows]}
+
+@app.get('/api/admin/period-backups/{backup_id}')
+def v21_download_backup(backup_id:int,request:Request,db=Depends(getdb)):
+    admin(request,db);r=db.get(PeriodBackup,backup_id)
+    if not r:raise HTTPException(404,'Không có bản sao')
+    return StreamingResponse(io.BytesIO(r.payload.encode('utf8')),media_type='application/json',headers={'Content-Disposition':f'attachment; filename="binhminh-backup-{backup_id}.json"','Cache-Control':'no-store'})
+
+@app.post('/api/admin/period-backups/{backup_id}/restore')
+async def v21_restore(backup_id:int,request:Request,db=Depends(getdb)):
+    verify_csrf(request);u=admin(request,db);p=await request.json()
+    if p.get('confirm')!='KHOI PHUC':raise HTTPException(422,'Chưa xác nhận')
+    reason=str(p.get('reason','')).strip()
+    if not 8<=len(reason)<=500:raise HTTPException(422,'Lý do từ 8 đến 500 ký tự')
+    r=db.scalar(select(PeriodBackup).where(PeriodBackup.id==backup_id).with_for_update())
+    if not r or r.restored:raise HTTPException(409,'Bản sao không có hoặc đã khôi phục')
+    data=json.loads(r.payload)
+    # Restore only an untouched scope; never overwrite new reports or entries.
+    _,existing,reports=v21_scope(db,data['scope'],True)
+    if existing or reports:raise HTTPException(409,'Phạm vi đã có dữ liệu mới; không ghi đè khi khôi phục')
+    for e in data['entries']:
+        if e['code'] not in METRICS or METRICS[e['code']]['agency_code']!=e['agency']:raise HTTPException(409,'Danh mục chỉ tiêu đã thay đổi')
+        db.add(Entry(year=e['year'],week=e['week'],agency=e['agency'],code=e['code'],value=e['value'],note=e['note'],modified_by=u.id))
+        save_entry_change(db,u,e['year'],e['week'],e['agency'],e['code'],'restore',reason,None,None,e['value'],e['note'])
+    for item in data['reports']:
+        fields=dict(item)
+        for field in ('submitted_at','reviewed_at'):
+            if fields[field]:fields[field]=datetime.fromisoformat(fields[field])
+        db.add(Report(**fields))
+    r.restored=True;add_audit(db,u.username,'Khôi phục kỳ báo cáo',f'Backup {backup_id}')
+    db.commit();return {'ok':True,'message':'Đã khôi phục bản sao'}
+
+
+class TypographySetting(Base):
+    __tablename__='typography_settings'
+    id=Column(Integer,primary_key=True)
+    config=Column(Text,nullable=False,default='{}')
+
+def v21_validate_typography(data):
+    if not isinstance(data,dict) or set(data)-{'desktop','mobile','tv'}:raise HTTPException(422,'Cấu hình thiết bị không hợp lệ')
+    result={}
+    for device,items in data.items():
+        if not isinstance(items,dict) or len(items)>300:raise HTTPException(422,'Quá nhiều vị trí tùy chỉnh')
+        result[device]={}
+        for key,style in items.items():
+            if not isinstance(key,str) or len(key)>300 or not re.fullmatch(r'[a-zA-Z0-9_:.#> -]+',key):raise HTTPException(422,'Vị trí không hợp lệ')
+            if not isinstance(style,dict) or set(style)-{'font','size','weight','color','italic','align','underline','spacing'}:raise HTTPException(422,'Kiểu chữ không hợp lệ')
+            for name,value in style.items():
+                valid=(name=='font' and value in ('system','Arial','Tahoma','Times New Roman','Verdana','Georgia')) or (name=='size' and type(value)==int and 8<=value<=96) or (name=='weight' and type(value)==int and value in (300,400,500,600,700,800,900)) or (name=='color' and isinstance(value,str) and re.fullmatch(r'#[0-9a-fA-F]{6}',value)) or (name in ('italic','underline') and type(value)==bool) or (name=='align' and value in ('left','center','right')) or (name=='spacing' and type(value)==int and -1<=value<=8)
+                if not valid:raise HTTPException(422,'Thuộc tính chữ không hợp lệ: '+name)
+            result[device][key]=style
+    return result
+
+@app.get('/api/typography')
+def v21_typography_get(request:Request,db=Depends(getdb)):
+    auth(request,db);r=db.get(TypographySetting,1)
+    return {'config':json.loads(r.config) if r else {}}
+
+@app.post('/api/typography')
+async def v21_typography_save(request:Request,db=Depends(getdb)):
+    verify_csrf(request);u=admin(request,db);p=await request.json()
+    data=v21_validate_typography(p.get('config'))
+    r=db.get(TypographySetting,1)
+    old=json.loads(r.config) if r else {}
+    if p.get('previous')!=old:raise HTTPException(409,'Cấu hình đã thay đổi. Tải lại trước khi lưu')
+    if not r:r=TypographySetting(id=1);db.add(r)
+    r.config=json.dumps(data,ensure_ascii=False)
+    add_audit(db,u.username,'Cài đặt kiểu chữ','Cấu hình từng vị trí theo thiết bị')
+    db.commit();return {'config':data}
 
 @app.get('/nhat-ky')
 def audit_page(request:Request,db=Depends(getdb)):
