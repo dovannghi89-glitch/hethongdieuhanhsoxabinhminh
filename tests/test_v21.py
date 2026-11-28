@@ -5,6 +5,7 @@ DB=tempfile.TemporaryDirectory()
 os.environ.update(APP_ENV='development',DATABASE_URL='sqlite:///'+DB.name+'/db.sqlite3',SESSION_SECRET='isolated-test-'+('X'*70),ALLOWED_HOSTS='*',ADMIN_USERNAME='v21test',ADMIN_INITIAL_PASSWORD='LocalOnlyTesting_12345')
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
+from openpyxl.cell.cell import MergedCell
 from sqlalchemy import select
 from app.main import app,SessionLocal,Entry,Report,User,ph
 from app.core import META,METRICS,WEEKS,build_period_shot
@@ -27,7 +28,10 @@ def run():
         for w in WEEKS:base[f"{w['col']}{i}"]=None
     for i,m in enumerate(META['general'],2):book['Thông tin chung'][f'D{i}']=None
     for name,cols in [('Dân cư 11 thôn','CDEFGHI'),('Tổ chức Đảng','DE'),('Nhân sự cơ quan','DEFGI'),('Hội nghị BTV BCH','CD')]:
-        for row in range(2,book[name].max_row+1):
+        for col in cols:
+                cell_obj = book[name][f'{col}{row}']
+                if not isinstance(cell_obj, MergedCell):
+                    cell_obj.value = None
             for col in cols:book[name][f'{col}{row}']=None
     base['K95']=2026;base['K94']=52
     # Known actual rules; select a stock indicator and another agency.
