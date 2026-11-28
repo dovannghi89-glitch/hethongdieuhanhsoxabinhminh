@@ -26,6 +26,10 @@ AGENCIES=[
  ('CONGAN','Công an xã','Công an xã'),
  ('QUANSU','Ban Chỉ huy Quân sự xã','Ban Chỉ huy quân sự xã'),
  ('TTCUDVC','Trung tâm Cung ứng dịch vụ công','Trung tâm Cung ứng dịch vụ công xã'),
+ ('TH_THCS_BINHMINH','Trường TH&THCS Bình Minh','Trường TH&THCS Bình Minh'),
+ ('TH_THCS_ANKHUONG','Trường TH&THCS An Khương','Trường TH&THCS An Khương'),
+ ('MN_BINHMINH','Trường Mầm non Bình Minh','Trường Mầm non Bình Minh'),
+ ('TYT_BINHMINH','Trạm Y tế Bình Minh','Trạm Y tế Bình Minh'),
 ]
 AGENCY_NAME={a:b for a,b,_ in AGENCIES}
 PROPOSALS=json.loads((HERE/'data/proposed_metrics.json').read_text(encoding='utf8'))

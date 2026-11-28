@@ -76,6 +76,23 @@ class Audit(Base):
     action=Column(String(100),nullable=False)
     subject=Column(String(160),nullable=False)
     created=Column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc),nullable=False)
+class EntryChange(Base):
+    """Durable revision ledger. Deletions remain recoverable from this table."""
+    __tablename__='entry_changes'
+    id=Column(Integer,primary_key=True)
+    year=Column(Integer,nullable=False,index=True)
+    week=Column(Integer,nullable=False)
+    agency=Column(String(30),nullable=False)
+    code=Column(String(100),nullable=False)
+    actor=Column(String(100),nullable=False)
+    action=Column(String(24),nullable=False)
+    reason=Column(String(500),nullable=False)
+    before_value=Column(String(120),nullable=True)
+    before_note=Column(String(500),nullable=True)
+    after_value=Column(String(120),nullable=True)
+    after_note=Column(String(500),nullable=True)
+    created=Column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc),nullable=False)
+
 class Failure(Base):
     __tablename__='login_failures'
     id=Column(Integer,primary_key=True)
@@ -175,7 +192,7 @@ async def lifespan(app):
     setup()
     yield
 
-app=FastAPI(title='Trung tâm điều hành số Đảng ủy xã Bình Minh',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
+app=FastAPI(title='Hệ thống điều hành số Đảng ủy xã Bình Minh',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=HOSTS)
 app.add_middleware(SessionMiddleware,secret_key=SESSION_KEY,session_cookie='binhminh_session',same_site='lax',https_only=PRODUCTION,max_age=12*3600)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
@@ -230,6 +247,49 @@ def add_audit(db,actor,action,subject): db.add(Audit(actor=actor,action=action,s
 
 def getreport(db,year,week,agency):
     return db.scalar(select(Report).where(Report.year==year,Report.week==week,Report.agency==agency))
+
+def entry_state_token(user,year,week,agency,code,entry,report,latest_revision=None):
+    """Bind an administrator's edit to the exact row and publication state seen."""
+    state=[user.id,year,week,agency,code,
+           entry.id if entry else None, entry.value if entry else None,
+           entry.note if entry else None,
+           entry.modified_at.isoformat() if entry and entry.modified_at else None,
+           report.status if report else None,latest_revision.id if latest_revision else None]
+    raw=json.dumps(state,ensure_ascii=False,separators=(',',':')).encode('utf-8')
+    return hmac.new(SESSION_KEY.encode('utf-8'),raw,hashlib.sha256).hexdigest()
+
+
+def latest_change(db,year,week,agency,code):
+    return db.scalar(select(EntryChange).where(EntryChange.year==year,
+                     EntryChange.week==week,EntryChange.agency==agency,
+                     EntryChange.code==code).order_by(EntryChange.id.desc()).limit(1))
+
+
+def save_entry_change(db,u,year,week,agency,code,action,reason,before_value,
+                      before_note,after_value,after_note):
+    db.add(EntryChange(year=year,week=week,agency=agency,code=code,
+                       actor=u.username,action=action,reason=reason[:500],
+                       before_value=before_value,before_note=before_note,
+                       after_value=after_value,after_note=after_note))
+
+
+def validated_metric_value(meta,raw):
+    from decimal import Decimal, InvalidOperation
+    if raw is None:raise HTTPException(422,'Phải nhập giá trị mới, hoặc chọn Xóa số liệu')
+    if not isinstance(raw,(int,float,str)) or isinstance(raw,bool):
+        raise HTTPException(422,'Giá trị không hợp lệ')
+    value=str(raw).strip()
+    if not value or len(value)>120:raise HTTPException(422,'Giá trị không được để trống hoặc dài hơn 120 ký tự')
+    if meta['rule']!='TRẠNG THÁI':
+        try:
+            num=Decimal(value.replace(',','.'))
+            if not num.is_finite() or abs(num)>10**13:raise ValueError()
+            if meta['category'] in ('village','party','staff','meeting') and (num<0 or num!=num.to_integral_value()):raise ValueError()
+            if meta.get('unit')=='%' and not (0<=num<=100):raise ValueError()
+            value=str(num)
+        except (InvalidOperation,ValueError):
+            raise HTTPException(422,'Chỉ tiêu phải là số hợp lệ; kiểm tra đơn vị tính, tỷ lệ và dữ liệu đếm')
+    return value
 
 def excel_preview_token(user, file_bytes, serializable_state):
     # Client receives only an opaque digest. A commit is accepted only while the
@@ -419,6 +479,14 @@ async def save_entries(request:Request,db=Depends(getdb)):
                     value=str(d)
                 except Exception:raise HTTPException(422,f'{code}: yêu cầu nhập số hợp lệ, không âm với dữ liệu đếm và tỷ lệ 0–100%')
         rec=db.scalar(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==agency,Entry.code==code))
+        before_value=rec.value if rec else None
+        before_note=rec.note if rec else None
+        after_value=value or None
+        after_note=note if value else None
+        if (before_value,before_note)!=(after_value,after_note) and (rec or value):
+            save_entry_change(db,u,year,week,agency,code,'manual',
+                              'Chỉnh sửa trên trang nhập liệu 52 tuần',
+                              before_value,before_note,after_value,after_note)
         if not value:
             if rec:db.delete(rec)
         elif rec:
@@ -777,7 +845,10 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
         changed.append((week,metric,value))
     if blocked:
         raise HTTPException(409,'Các tuần đã gửi/duyệt bị khóa: '+', '.join(sorted(set(blocked))[:10])+'. Liên hệ quản trị để mở lại')
-    state={'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None) for w,c,_ in entries],
+    state={'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
+                       old_map[(w,c)].note if (w,c) in old_map else None,
+                       old_map[(w,c)].modified_at.isoformat() if (w,c) in old_map and old_map[(w,c)].modified_at else None)
+                      for w,c,_ in entries],
            'reports':[(w,reports[w].status if w in reports else None) for w in sorted({w for w,_,_ in entries})]}
     digest=excel_preview_token(u,raw,state)
     preview={'ok':True,'agency':code,'year':year,'total_nonblank_cells':len(entries),'unchanged_cells':unchanged,
@@ -795,11 +866,17 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
     now=datetime.now(timezone.utc)
     for week,metric,value in changed:
         prior=old_map.get((week,metric))
+        previous_value=prior.value if prior else None
+        previous_note=prior.note if prior else None
+        new_note='Cập nhật từ Excel của đơn vị' if prior else 'Nạp Excel của đơn vị'
+        save_entry_change(db,u,year,week,code,metric,'excel',
+                          'Nạp biểu Excel của đơn vị: '+str(file.filename or '')[:180],
+                          previous_value,previous_note,value,new_note)
         if prior:
-            prior.value=value;prior.modified_at=now;prior.modified_by=u.id;prior.note='Cập nhật từ Excel của đơn vị'
+            prior.value=value;prior.modified_at=now;prior.modified_by=u.id;prior.note=new_note
         else:
             db.add(Entry(year=year,week=week,agency=code,code=metric,value=value,
-                         note='Nạp Excel của đơn vị',modified_by=u.id))
+                         note=new_note,modified_by=u.id))
     for week in sorted(set(w for w,_,_ in changed)):
         report=reports.get(week)
         if not report:
@@ -891,7 +968,10 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     existing_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
     target_changes=[(code,txt) for code,txt in targets if str(txt).strip() and existing_targets.get(code)!=str(txt).strip()]
     action=str(form.get('action','preview'))
-    state={'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None) for a,w,c,_ in validated],
+    state={'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
+                       old_map[(a,w,c)].note if (a,w,c) in old_map else None,
+                       old_map[(a,w,c)].modified_at.isoformat() if (a,w,c) in old_map and old_map[(a,w,c)].modified_at else None)
+                      for a,w,c,_ in validated],
            'reports':[(a,w,(getreport(db,year,w,a).status if getreport(db,year,w,a) else None)) for a,w in sorted(groups)],
            'targets':[(c,existing_targets.get(c)) for c,_ in targets]}
     digest=excel_preview_token(u,raw,state)
@@ -904,9 +984,13 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     require_preview_token(form,digest)
     for agency,w,code,txt in changes:
         old=old_map.get((agency,w,code))
+        new_note=old.note if old else 'Quản trị nạp Excel tổng hợp'
+        save_entry_change(db,u,year,w,agency,code,'excel',
+                          'Quản trị nạp Excel tổng hợp: '+str(file.filename or '')[:180],
+                          old.value if old else None,old.note if old else None,txt,new_note)
         if old:
             old.value=txt;old.modified_by=u.id;old.modified_at=datetime.now(timezone.utc)
-        else:db.add(Entry(year=year,week=w,agency=agency,code=code,value=txt,note='Quản trị nạp Excel tổng hợp',modified_by=u.id))
+        else:db.add(Entry(year=year,week=w,agency=agency,code=code,value=txt,note=new_note,modified_by=u.id))
     for code,txt in target_changes:
         try:value=str(Decimal(str(txt)))
         except:raise HTTPException(422,f'{code}: chỉ tiêu kế hoạch không hợp lệ')
@@ -963,6 +1047,207 @@ def agency_details(request:Request,year:int=2026,week:int=52,agency:str='',db=De
            'status':m.get('status','Đang theo dõi')})
     return {'year':year,'week':week,'rows':results,
        'agencies':[{'code':k,'name':v} for k,v in AGENCY_NAME.items()] if u.role!='editor' else [{'code':u.agency,'name':AGENCY_NAME[u.agency]}]}
+
+# Read-only aggregated education & health panel. Do not expose individual names.
+@app.get('/giao-duc-y-te')
+def edu_health_page(request:Request,db=Depends(getdb)):
+    u=current(request,db)
+    if not u:return RedirectResponse('/dang-nhap',status_code=303)
+    if u.must_change:return RedirectResponse('/tai-khoan',status_code=303)
+    return FileResponse(ROOT/'static/giao_duc_y_te.html')
+
+@app.get('/api/giao-duc-y-te-tong-hop')
+def edu_health_summary(request:Request,year:int=2026,week:int=52,db=Depends(getdb)):
+    auth(request,db);checked_period(year,week)
+    schools=[('TH_THCS_BINHMINH','Trường TH&THCS Bình Minh','BM.THCSBM',False),
+             ('TH_THCS_ANKHUONG','Trường TH&THCS An Khương','BM.THCSAK',False),
+             ('MN_BINHMINH','Trường Mầm non Bình Minh','BM.MNBM',True)]
+    units=[a for a,_,_,_ in schools]+['TYT_BINHMINH']
+    approved=db.scalars(select(Report).where(Report.year==year,Report.week<=week,
+                            Report.status=='approved',Report.agency.in_(units))).all()
+    ok={(x.week,x.agency) for x in approved}
+    raw=db.scalars(select(Entry).where(Entry.year==year,Entry.week<=week,Entry.agency.in_(units))).all()
+    series=defaultdict(list)
+    for x in raw:
+        m=METRICS.get(x.code)
+        if m and m['agency_code']==x.agency and (x.week,x.agency) in ok:
+            series[x.code].append((x.week,x.value))
+    def get(code):
+        m=METRICS.get(code)
+        if not m:return None
+        rows=sorted(series.get(code,[]))
+        value=calc_series(rows,m['rule'],week)
+        if value is None:return None
+        try:return float(value)
+        except (ValueError,TypeError):return None
+    def total(codes):
+        vals=[get(c) for c in codes]
+        if any(v is None for v in vals):return None
+        return sum(float(v) for v in vals)
+    items=[]
+    for agency,name,prefix,is_preschool in schools:
+        stu=[prefix+f'.HS{i:02d}' for i in range(1,5 if is_preschool else 10)]
+        items.append({
+            'agency':agency,'name':name,
+            'nhan_su':total([prefix+'.NS02',prefix+'.NS03',prefix+'.NS04',prefix+'.HD01',prefix+'.HD02']),
+            'vien_chuc':total([prefix+'.NS02',prefix+'.NS03',prefix+'.NS04']),
+            'giao_vien':total([prefix+'.NS03',prefix+'.HD01']),
+            'giao_vien_hop_dong':get(prefix+'.HD01'),
+            'nhan_vien_hop_dong':get(prefix+'.HD02'),
+            'hoc_sinh':total(stu),
+            'lop':total([prefix+'.LOP01',prefix+'.LOP02']),
+            'dang_vien_doi_chieu':total([prefix+'.DANG01',prefix+'.DANG02']),
+            'tuan_duyet_cuoi':max((r.week for r in approved if r.agency==agency),default=None)})
+    hl='BM.TYT'
+    health={
+        'agency':'TYT_BINHMINH','name':'Trạm Y tế Bình Minh',
+        'nhan_su':total([hl+f'.NS{i:02d}' for i in range(2,8)]+[hl+'.HD01',hl+'.HD02']),
+        'vien_chuc':total([hl+f'.NS{i:02d}' for i in range(2,8)]),
+        'hop_dong':total([hl+'.HD01',hl+'.HD02']),
+        'bac_si':get(hl+'.NS02'),
+        'luot_kham_luy_ke':get(hl+'.KCB01'),
+        'dang_vien_doi_chieu':total([hl+'.DANG01',hl+'.DANG02']),
+        'tuan_duyet_cuoi':max((r.week for r in approved if r.agency=='TYT_BINHMINH'),default=None)}
+    def combined(field):
+        values=[x[field] for x in items]
+        return sum(values) if all(v is not None for v in values) else None
+    return {'year':year,'week':week,'schools':items,'health':health,
+            'schools_summary':{'so_truong':3,'nhan_su':combined('nhan_su'),
+                               'giao_vien':combined('giao_vien'),
+                               'hoc_sinh':combined('hoc_sinh'),
+                               'vien_chuc':combined('vien_chuc'),
+                               'giao_vien_hop_dong':combined('giao_vien_hop_dong')},
+            'notes':['Chỉ dùng các kỳ đã duyệt. Ô trống hiển thị chưa đủ dữ liệu, không mặc định bằng 0.',
+                     'Giáo viên HĐLĐ là một phần của tổng giáo viên, không cộng hai lần.',
+                     'Số đảng viên trường/trạm chỉ dùng đối chiếu với Ban Xây dựng Đảng.',
+                     'Biên chế được giao không bao gồm người lao động hợp đồng.']}
+
+# ADMINISTRATOR CORRECTION WORKFLOW: value changes are individually reversible.
+# An approved period stays approved; pending reports are never silently published.
+@app.get('/quan-ly-du-lieu')
+def admin_data_page(request:Request,db=Depends(getdb)):
+    u=current(request,db)
+    if not u:return RedirectResponse('/dang-nhap',status_code=303)
+    if u.role!='admin':return RedirectResponse('/bang-dieu-hanh',status_code=303)
+    if u.must_change:return RedirectResponse('/tai-khoan',status_code=303)
+    return FileResponse(ROOT/'static/admin_data.html')
+
+@app.get('/api/admin/data-catalog')
+def admin_data_catalog(request:Request,agency:str='VPDU',db=Depends(getdb)):
+    admin(request,db)
+    if agency!='ADMIN' and agency not in AGENCY_NAME:raise HTTPException(422,'Đơn vị không hợp lệ')
+    items=sorted((m for m in METRICS.values() if m['agency_code']==agency
+                  and m['id'] not in DERIVED_CODES),
+                 key=lambda m:(metric_group(m),m['id']))
+    return {'agencies':[{'code':'ADMIN','name':'Văn phòng Đảng ủy – số liệu 11 thôn'}]
+            +[{'code':c,'name':name} for c,name,_ in AGENCIES],
+            'metrics':[{'code':m['id'],'name':m['name'],'unit':m.get('unit',''),
+                        'rule':m['rule'],'group':metric_group(m),
+                        'status':m.get('status','')} for m in items], 'years':YEARS}
+
+@app.get('/api/admin/entry')
+def admin_data_entry(request:Request,year:int,week:int,agency:str,code:str,db=Depends(getdb)):
+    u=admin(request,db);checked_period(year,week)
+    metric=METRICS.get(code)
+    if (not metric or code in DERIVED_CODES or
+        metric['agency_code']!=agency or (agency!='ADMIN' and agency not in AGENCY_NAME)):
+        raise HTTPException(422,'Mã chỉ tiêu không thuộc đơn vị hoặc được hệ thống tự tính')
+    entry=db.scalar(select(Entry).where(Entry.year==year,Entry.week==week,
+                    Entry.agency==agency,Entry.code==code))
+    report=getreport(db,year,week,agency)
+    history=db.scalars(select(EntryChange).where(EntryChange.year==year,
+                 EntryChange.week==week,EntryChange.agency==agency,
+                 EntryChange.code==code).order_by(EntryChange.id.desc()).limit(30)).all()
+    return {'metric':{'code':code,'name':metric['name'],'unit':metric.get('unit',''),
+                     'rule':metric['rule'],'status':metric.get('status','')},
+            'entry':{'value':entry.value,'note':entry.note} if entry else None,
+            'report_status':report.status if report else 'missing',
+            'token':entry_state_token(u,year,week,agency,code,entry,report,history[0] if history else None),
+            'history':[{'id':h.id,'action':h.action,'actor':h.actor,
+                        'reason':h.reason,'before_value':h.before_value,
+                        'before_note':h.before_note,'after_value':h.after_value,
+                        'after_note':h.after_note,'created':h.created.isoformat()} for h in history]}
+
+@app.post('/api/admin/entry-change')
+async def admin_data_change(request:Request,db=Depends(getdb)):
+    verify_csrf(request);u=admin(request,db)
+    p=await request.json()
+    try:year=int(p.get('year',0));week=int(p.get('week',0))
+    except (ValueError,TypeError):raise HTTPException(422,'Năm hoặc tuần không hợp lệ')
+    checked_period(year,week)
+    agency=str(p.get('agency',''));code=str(p.get('code',''))
+    m=METRICS.get(code)
+    if not m or code in DERIVED_CODES or m['agency_code']!=agency or (agency!='ADMIN' and agency not in AGENCY_NAME):
+        raise HTTPException(403,'Chỉ tiêu không thuộc đơn vị hoặc không được nhập trực tiếp')
+    if p.get('confirm')!='yes':raise HTTPException(422,'Chưa xác nhận điều chỉnh dữ liệu')
+    reason=str(p.get('reason','')).strip()
+    if len(reason)<8 or len(reason)>500:raise HTTPException(422,'Ghi lý do rõ ràng từ 8 đến 500 ký tự')
+    action=str(p.get('action',''))
+    if action not in ('save','delete','restore'):raise HTTPException(422,'Thao tác không hỗ trợ')
+    # Lock current report/entry while checking the preview version (PostgreSQL).
+    report=db.scalar(select(Report).where(Report.year==year,Report.week==week,
+                     Report.agency==agency).with_for_update())
+    old=db.scalar(select(Entry).where(Entry.year==year,Entry.week==week,
+                 Entry.agency==agency,Entry.code==code).with_for_update())
+    latest=latest_change(db,year,week,agency,code)
+    expected=entry_state_token(u,year,week,agency,code,old,report,latest)
+    supplied=str(p.get('token',''))
+    if not supplied or not secrets.compare_digest(supplied,expected):
+        raise HTTPException(409,'Dữ liệu đã thay đổi từ lần xem trước. Tải lại số liệu để tránh ghi đè.')
+    before_value=old.value if old else None
+    before_note=old.note if old else None
+    legacy_orphan_count=(len(db.scalars(select(Entry.id).where(Entry.year==year,
+                  Entry.week==week,Entry.agency==agency)).all()) if report is None else 0)
+    if action=='delete':
+        if not old:raise HTTPException(404,'Không còn giá trị để xóa')
+        after_value=None;after_note=None
+    elif action=='save':
+        after_value=validated_metric_value(m,p.get('value'))
+        after_note=str(p.get('note','')).strip()[:500]
+        if old and before_value==after_value and before_note==after_note:
+            raise HTTPException(409,'Giá trị và ghi chú không đổi')
+    else:
+        if not latest:raise HTTPException(404,'Chưa có lịch sử để khôi phục')
+        if p.get('revision_id')!=latest.id:
+            raise HTTPException(409,'Chỉ được khôi phục phiên bản gần nhất; hãy tải lại lịch sử')
+        if (before_value,before_note)!=(latest.after_value,latest.after_note):
+            raise HTTPException(409,'Giá trị đã thay đổi sau bản ghi lịch sử, không thể tự khôi phục')
+        after_value,after_note=latest.before_value,latest.before_note
+        if (before_value,before_note)==(after_value,after_note):
+            raise HTTPException(409,'Không có giá trị trước đó cần khôi phục')
+    now=datetime.now(timezone.utc)
+    if after_value is None:
+        if old:db.delete(old)
+    elif old:
+        old.value=after_value;old.note=after_note or ''
+        old.modified_by=u.id;old.modified_at=now
+    else:
+        db.add(Entry(year=year,week=week,agency=agency,code=code,
+                     value=after_value,note=after_note or '',modified_by=u.id,
+                     modified_at=now))
+    # A newly entered week can be published without approving another agency's
+    # pending report. Never change a pending/draft/rejected period to approved.
+    if report is None and after_value is not None:
+        # A legacy period might contain entries but no Report. Do not publish
+        # those other, previously unreviewed cells merely because admin adds one.
+        first_entry_only=(legacy_orphan_count==0)
+        report=Report(year=year,week=week,agency=agency,
+                      status='approved' if first_entry_only else 'draft',
+                      submitted_at=now if first_entry_only else None,
+                      reviewed_at=now if first_entry_only else None,
+                      reviewed_by=u.id if first_entry_only else None,
+                      note='Quản trị bổ sung số liệu có ghi nhận lịch sử' if first_entry_only else
+                           'Cần rà soát các số liệu đã có trước khi duyệt')
+        db.add(report)
+    operation={'save':'Sửa/bổ sung','delete':'Xóa có thể khôi phục','restore':'Khôi phục'}[action]
+    save_entry_change(db,u,year,week,agency,code,action,reason,before_value,
+                      before_note,after_value,after_note)
+    add_audit(db,u.username,operation,f'{agency} {year}-T{week:02d} {code}: {reason[:80]}')
+    db.commit()
+    return {'ok':True,'message':('Đã '+operation.lower()+'; dữ liệu đã duyệt được tự động tính lại.'
+                              if report and report.status=='approved' else
+                              'Đã lưu thay đổi; báo cáo vẫn chờ duyệt theo trạng thái hiện có.'),
+            'report_status':report.status if report else 'missing'}
 
 @app.get('/nhat-ky')
 def audit_page(request:Request,db=Depends(getdb)):
