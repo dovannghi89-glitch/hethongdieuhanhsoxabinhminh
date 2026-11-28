@@ -1,0 +1,21 @@
+{
+  "version": "BM-COMPLETE-2026-11-28",
+  "scope": "Binh Minh dashboard integrated local source package",
+  "features": [
+    "13-agency-xlsx-52-weeks",
+    "separate-admin-import-11-villages",
+    "review-and-approved-only-dashboard",
+    "global-period-filter-week-month-quarter-half-nine-year",
+    "TV-slideshow-default-30s-loop-clock-period",
+    "admin-editable-TV-slide-order",
+    "admin-appearance-typography-branding-logo"
+  ],
+  "report_month_basis": "4-4-5 weeks, not exact Gregorian calendar month",
+  "deployment": "not deployed to production",
+  "new_db_tables": [
+    "presentation_settings",
+    "appearance_settings"
+  ],
+  "agency_excel_count": 14,
+  "validation": "pytest 3 passed, test_system PASS, syntax checked"
+}

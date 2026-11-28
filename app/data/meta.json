@@ -1,0 +1,1133 @@
+{
+  "version": "BM-2025-2030",
+  "topics": [
+    {
+      "id": "xd_dang",
+      "name": "Xây dựng Đảng"
+    },
+    {
+      "id": "he_thong",
+      "name": "Hệ thống chính trị và CBCCVC"
+    },
+    {
+      "id": "kinh_te",
+      "name": "Kinh tế"
+    },
+    {
+      "id": "van_hoa",
+      "name": "Văn hóa – Xã hội"
+    },
+    {
+      "id": "moi_truong",
+      "name": "Môi trường"
+    },
+    {
+      "id": "quoc_phong",
+      "name": "Quốc phòng – An ninh"
+    },
+    {
+      "id": "don_thu",
+      "name": "Đơn thư"
+    },
+    {
+      "id": "hanh_chinh",
+      "name": "Hành chính"
+    }
+  ],
+  "indicators": [
+    {
+      "id": "CT001",
+      "source_row": 4,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Tổ chức đảng",
+      "name": "Tỷ lệ tổ chức cơ sở đảng hoàn thành tốt nhiệm vụ trở lên, đạt 'chi bộ bốn tốt'",
+      "unit": "%",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT002",
+      "source_row": 5,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Đảng viên",
+      "name": "Tỷ lệ đảng viên hoàn thành tốt nhiệm vụ trở lên",
+      "unit": "%",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT003",
+      "source_row": 6,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Phát triển đảng viên",
+      "name": "Số đảng viên kết nạp mới",
+      "unit": "Đảng viên",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT004",
+      "source_row": 7,
+      "agency": "Đảng ủy xã (Ban Chấp hành, Ban Thường vụ)",
+      "field": "Tổ chức đảng",
+      "name": "Xếp loại Đảng bộ xã",
+      "unit": "Mức xếp loại",
+      "topic": "xd_dang",
+      "mode": "text",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT005",
+      "source_row": 8,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Đảng viên",
+      "name": "Tổng số đảng viên toàn Đảng bộ (trong đó dự bị)",
+      "unit": "Đảng viên",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT006",
+      "source_row": 9,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Tổ chức đảng",
+      "name": "Số chi bộ trực thuộc Đảng ủy",
+      "unit": "Chi bộ",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT007",
+      "source_row": 10,
+      "agency": "Ủy ban MTTQ Việt Nam xã",
+      "field": "Phát triển đảng viên",
+      "name": "Số quần chúng ưu tú được giới thiệu cho Đảng (MTTQ, Đoàn, Hội)",
+      "unit": "Người",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT008",
+      "source_row": 11,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Phát triển đảng viên",
+      "name": "Số quần chúng đã học lớp bồi dưỡng nhận thức về Đảng",
+      "unit": "Người",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT009",
+      "source_row": 12,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Phát triển đảng viên",
+      "name": "Số hồ sơ kết nạp đang xem xét",
+      "unit": "Hồ sơ",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT010",
+      "source_row": 13,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Đảng viên",
+      "name": "Số đảng viên chuyển sinh hoạt đến / đi",
+      "unit": "Đảng viên",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT011",
+      "source_row": 14,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Đảng viên",
+      "name": "Số đảng viên từ trần, xóa tên, cho ra khỏi Đảng",
+      "unit": "Đảng viên",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT012",
+      "source_row": 15,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Đảng viên",
+      "name": "Số đảng viên được tặng Huy hiệu Đảng",
+      "unit": "Đảng viên",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT013",
+      "source_row": 16,
+      "agency": "Ban Xây dựng Đảng",
+      "field": "Tuyên giáo",
+      "name": "Số lượt cán bộ, đảng viên học tập, quán triệt nghị quyết",
+      "unit": "Lượt",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT014",
+      "source_row": 17,
+      "agency": "Ủy ban Kiểm tra Đảng ủy xã",
+      "field": "Kiểm tra, giám sát",
+      "name": "Số cuộc kiểm tra theo kế hoạch đã thực hiện",
+      "unit": "Cuộc",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT015",
+      "source_row": 18,
+      "agency": "Ủy ban Kiểm tra Đảng ủy xã",
+      "field": "Kiểm tra, giám sát",
+      "name": "Số cuộc giám sát chuyên đề đã thực hiện",
+      "unit": "Cuộc",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT016",
+      "source_row": 19,
+      "agency": "Ủy ban Kiểm tra Đảng ủy xã",
+      "field": "Kỷ luật đảng",
+      "name": "Số tổ chức đảng, đảng viên bị kỷ luật",
+      "unit": "Trường hợp",
+      "topic": "xd_dang",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT017",
+      "source_row": 20,
+      "agency": "Ủy ban Kiểm tra Đảng ủy xã",
+      "field": "Kỷ luật đảng",
+      "name": "Số đơn thư tố cáo, khiếu nại liên quan tổ chức đảng, đảng viên (tiếp nhận / đã giải quyết)",
+      "unit": "Đơn",
+      "topic": "xd_dang",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT018",
+      "source_row": 21,
+      "agency": "Ủy ban MTTQ Việt Nam xã",
+      "field": "MTTQ, đoàn thể",
+      "name": "Tỷ lệ MTTQ và các tổ chức CT-XH xã đạt hoàn thành tốt nhiệm vụ trở lên",
+      "unit": "%",
+      "topic": "he_thong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT019",
+      "source_row": 22,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Cán bộ",
+      "name": "Tỷ lệ cán bộ, công chức xã đạt chuẩn chuyên môn, lý luận chính trị, QLNN",
+      "unit": "%",
+      "topic": "he_thong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT020",
+      "source_row": 23,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Cán bộ",
+      "name": "Tổng số cán bộ, công chức xã (có mặt / biên chế được giao)",
+      "unit": "Người",
+      "topic": "he_thong",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT021",
+      "source_row": 24,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Cán bộ",
+      "name": "Tổng số viên chức (trường học, trạm y tế)",
+      "unit": "Người",
+      "topic": "he_thong",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT022",
+      "source_row": 25,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Cán bộ",
+      "name": "Số người hoạt động không chuyên trách ở thôn",
+      "unit": "Người",
+      "topic": "he_thong",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT023",
+      "source_row": 26,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Cán bộ",
+      "name": "Số cán bộ, công chức được đào tạo, bồi dưỡng trong năm",
+      "unit": "Lượt",
+      "topic": "he_thong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT025",
+      "source_row": 28,
+      "agency": "Hội đồng nhân dân xã (Thường trực, Ban Pháp chế, Ban Kinh tế - Xã hội)",
+      "field": "HĐND",
+      "name": "Số kiến nghị cử tri tiếp nhận / đã giải quyết",
+      "unit": "Kiến nghị",
+      "topic": "he_thong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT026",
+      "source_row": 29,
+      "agency": "Phòng Kinh tế",
+      "field": "Tăng trưởng",
+      "name": "Tổng giá trị sản xuất (giá hiện hành)",
+      "unit": "Tỷ đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT027",
+      "source_row": 30,
+      "agency": "Phòng Kinh tế",
+      "field": "Tăng trưởng",
+      "name": "- Giá trị SX ngành Nông, lâm, thủy sản",
+      "unit": "Tỷ đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT028",
+      "source_row": 31,
+      "agency": "Phòng Kinh tế",
+      "field": "Tăng trưởng",
+      "name": "- Giá trị SX ngành Công nghiệp và xây dựng",
+      "unit": "Tỷ đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT029",
+      "source_row": 32,
+      "agency": "Phòng Kinh tế",
+      "field": "Tăng trưởng",
+      "name": "- Giá trị SX ngành Thương mại - dịch vụ",
+      "unit": "Tỷ đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT030",
+      "source_row": 33,
+      "agency": "Phòng Kinh tế",
+      "field": "Tăng trưởng",
+      "name": "Tốc độ tăng trưởng kinh tế",
+      "unit": "%",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT031",
+      "source_row": 34,
+      "agency": "Phòng Kinh tế",
+      "field": "Cơ cấu kinh tế",
+      "name": "Tỷ trọng ngành Nông, lâm, thủy sản",
+      "unit": "%",
+      "topic": "kinh_te",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT032",
+      "source_row": 35,
+      "agency": "Phòng Kinh tế",
+      "field": "Cơ cấu kinh tế",
+      "name": "Tỷ trọng ngành Công nghiệp, TTCN - xây dựng",
+      "unit": "%",
+      "topic": "kinh_te",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT033",
+      "source_row": 36,
+      "agency": "Phòng Kinh tế",
+      "field": "Cơ cấu kinh tế",
+      "name": "Tỷ trọng ngành Thương mại - dịch vụ",
+      "unit": "%",
+      "topic": "kinh_te",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT034",
+      "source_row": 37,
+      "agency": "Phòng Kinh tế",
+      "field": "Nông nghiệp",
+      "name": "Sản lượng lương thực có hạt",
+      "unit": "Tấn",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT035",
+      "source_row": 38,
+      "agency": "Phòng Kinh tế",
+      "field": "Nông nghiệp",
+      "name": "- Sản lượng thóc",
+      "unit": "Tấn",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT036",
+      "source_row": 39,
+      "agency": "Phòng Kinh tế",
+      "field": "Nông nghiệp",
+      "name": "- Sản lượng ngô",
+      "unit": "Tấn",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT037",
+      "source_row": 40,
+      "agency": "Phòng Kinh tế",
+      "field": "Đời sống",
+      "name": "Thu nhập bình quân đầu người",
+      "unit": "Triệu đồng/người/năm",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT038",
+      "source_row": 41,
+      "agency": "Phòng Kinh tế",
+      "field": "Ngân sách",
+      "name": "Thu ngân sách nhà nước trên địa bàn",
+      "unit": "Triệu đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT039",
+      "source_row": 42,
+      "agency": "Phòng Kinh tế",
+      "field": "Đầu tư",
+      "name": "Tổng vốn đầu tư toàn xã hội",
+      "unit": "Tỷ đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT040",
+      "source_row": 43,
+      "agency": "Phòng Kinh tế",
+      "field": "Đầu tư",
+      "name": "- Trong đó xây dựng trong dân",
+      "unit": "Tỷ đồng",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT041",
+      "source_row": 44,
+      "agency": "Phòng Kinh tế",
+      "field": "Nông thôn mới",
+      "name": "Số thôn đạt chuẩn nông thôn mới kiểu mẫu (xây dựng mới trong năm)",
+      "unit": "Thôn",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT042",
+      "source_row": 45,
+      "agency": "Phòng Kinh tế",
+      "field": "Đầu tư",
+      "name": "Tỷ lệ giải ngân vốn đầu tư công",
+      "unit": "%",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT043",
+      "source_row": 46,
+      "agency": "Phòng Kinh tế",
+      "field": "Nông nghiệp",
+      "name": "Số sản phẩm OCOP đạt 3 sao trở lên",
+      "unit": "Sản phẩm",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT044",
+      "source_row": 47,
+      "agency": "Phòng Kinh tế",
+      "field": "Nông thôn mới",
+      "name": "Số tiêu chí xã nông thôn mới nâng cao đạt",
+      "unit": "Tiêu chí",
+      "topic": "kinh_te",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT045",
+      "source_row": 48,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Văn hóa",
+      "name": "Tỷ lệ cơ quan, đơn vị đạt chuẩn văn hóa",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT046",
+      "source_row": 49,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Văn hóa",
+      "name": "Tỷ lệ thôn đạt danh hiệu thôn văn hóa",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT047",
+      "source_row": 50,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Văn hóa",
+      "name": "Tỷ lệ hộ gia đình đạt danh hiệu gia đình văn hóa",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT048",
+      "source_row": 51,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Giáo dục",
+      "name": "Số trường đạt chuẩn quốc gia mức độ 1 (công nhận mới trong năm)",
+      "unit": "Trường",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT049",
+      "source_row": 52,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Lao động",
+      "name": "Tỷ lệ lao động qua đào tạo có bằng cấp, chứng chỉ",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT050",
+      "source_row": 53,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Dân số",
+      "name": "Tốc độ tăng dân số tự nhiên",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT051",
+      "source_row": 54,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Y tế",
+      "name": "Tỷ lệ trẻ em dưới 5 tuổi bị suy dinh dưỡng",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT052",
+      "source_row": 55,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Y tế",
+      "name": "Trạm Y tế xã đạt tiêu chí quốc gia về y tế",
+      "unit": "Trạng thái",
+      "topic": "van_hoa",
+      "mode": "text",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT053",
+      "source_row": 56,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Nước sạch",
+      "name": "Tỷ lệ dân số dùng nước sạch, hợp vệ sinh",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT054",
+      "source_row": 57,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Y tế",
+      "name": "Tỷ lệ người dân tham gia BHYT",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT055",
+      "source_row": 58,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Giảm nghèo",
+      "name": "Tỷ lệ hộ nghèo",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT056",
+      "source_row": 59,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Giảm nghèo",
+      "name": "Số hộ nghèo / hộ cận nghèo",
+      "unit": "Hộ",
+      "topic": "van_hoa",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT057",
+      "source_row": 60,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Lao động",
+      "name": "Số lao động được tạo việc làm mới",
+      "unit": "Người",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT058",
+      "source_row": 61,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Giáo dục",
+      "name": "Số học sinh các cấp (MN / TH / THCS)",
+      "unit": "Học sinh",
+      "topic": "van_hoa",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT059",
+      "source_row": 62,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Y tế",
+      "name": "Tỷ lệ trẻ dưới 1 tuổi tiêm chủng đầy đủ",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT060",
+      "source_row": 63,
+      "agency": "Phòng Văn hóa - Xã hội (quản lý Trạm Y tế và các trường MN, TH, THCS)",
+      "field": "Chuyển đổi số",
+      "name": "Tỷ lệ dân số trưởng thành có tài khoản định danh điện tử mức 2",
+      "unit": "%",
+      "topic": "van_hoa",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT061",
+      "source_row": 64,
+      "agency": "Phòng Kinh tế",
+      "field": "Rừng",
+      "name": "Tỷ lệ che phủ rừng",
+      "unit": "%",
+      "topic": "moi_truong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT062",
+      "source_row": 65,
+      "agency": "Phòng Kinh tế",
+      "field": "Đất đai",
+      "name": "Số giấy chứng nhận QSDĐ cấp lần đầu",
+      "unit": "Giấy",
+      "topic": "moi_truong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT063",
+      "source_row": 66,
+      "agency": "Phòng Kinh tế",
+      "field": "Môi trường",
+      "name": "Tỷ lệ chất thải rắn nông thôn được thu gom, xử lý",
+      "unit": "%",
+      "topic": "moi_truong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT064",
+      "source_row": 67,
+      "agency": "Phòng Kinh tế",
+      "field": "Rừng",
+      "name": "Số vụ cháy rừng / vi phạm lâm luật",
+      "unit": "Vụ",
+      "topic": "moi_truong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT065",
+      "source_row": 68,
+      "agency": "Phòng Kinh tế",
+      "field": "Đất đai",
+      "name": "Số vụ vi phạm đất đai, lấn chiếm phát hiện / đã xử lý",
+      "unit": "Vụ",
+      "topic": "moi_truong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT066",
+      "source_row": 69,
+      "agency": "Phòng Kinh tế",
+      "field": "Thiên tai",
+      "name": "Thiệt hại do thiên tai (người / tài sản)",
+      "unit": "Người; triệu đồng",
+      "topic": "moi_truong",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT067",
+      "source_row": 70,
+      "agency": "Ban Chỉ huy quân sự xã",
+      "field": "Quốc phòng",
+      "name": "Xã vững mạnh toàn diện về quốc phòng, an ninh",
+      "unit": "Trạng thái",
+      "topic": "quoc_phong",
+      "mode": "text",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT068",
+      "source_row": 71,
+      "agency": "Ban Chỉ huy quân sự xã",
+      "field": "Quốc phòng",
+      "name": "Tỷ lệ hoàn thành chỉ tiêu giao quân",
+      "unit": "%",
+      "topic": "quoc_phong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT069",
+      "source_row": 72,
+      "agency": "Công an xã",
+      "field": "An ninh trật tự",
+      "name": "Tỷ lệ khu dân cư, xã, cơ quan, doanh nghiệp, cơ sở giáo dục đạt tiêu chuẩn an toàn về ANTT",
+      "unit": "%",
+      "topic": "quoc_phong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT070",
+      "source_row": 73,
+      "agency": "Công an xã",
+      "field": "Giao thông",
+      "name": "Số vụ tai nạn giao thông",
+      "unit": "Vụ",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT071",
+      "source_row": 74,
+      "agency": "Công an xã",
+      "field": "Giao thông",
+      "name": "Số người chết do tai nạn giao thông",
+      "unit": "Người",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT072",
+      "source_row": 75,
+      "agency": "Công an xã",
+      "field": "Giao thông",
+      "name": "Số người bị thương do tai nạn giao thông",
+      "unit": "Người",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT073",
+      "source_row": 76,
+      "agency": "Công an xã",
+      "field": "An ninh trật tự",
+      "name": "Số vụ phạm pháp hình sự",
+      "unit": "Vụ",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT074",
+      "source_row": 77,
+      "agency": "Công an xã",
+      "field": "An ninh trật tự",
+      "name": "Số vụ, đối tượng vi phạm về ma túy",
+      "unit": "Vụ",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT075",
+      "source_row": 78,
+      "agency": "Công an xã",
+      "field": "An ninh trật tự",
+      "name": "Số vụ cháy, nổ",
+      "unit": "Vụ",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT076",
+      "source_row": 79,
+      "agency": "Công an xã",
+      "field": "An ninh trật tự",
+      "name": "Số 'điểm nóng' về ANTT phát sinh",
+      "unit": "Điểm",
+      "topic": "quoc_phong",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT077",
+      "source_row": 80,
+      "agency": "Ban Chỉ huy quân sự xã",
+      "field": "Quốc phòng",
+      "name": "Quân số dân quân tự vệ (so với chỉ tiêu)",
+      "unit": "Người",
+      "topic": "quoc_phong",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT078",
+      "source_row": 81,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Tiếp công dân",
+      "name": "Số lượt tiếp công dân (định kỳ, thường xuyên)",
+      "unit": "Lượt",
+      "topic": "don_thu",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT079",
+      "source_row": 82,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Đơn thư",
+      "name": "Tổng số đơn thư tiếp nhận",
+      "unit": "Đơn",
+      "topic": "don_thu",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT080",
+      "source_row": 83,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Đơn thư",
+      "name": "Số đơn thuộc thẩm quyền giải quyết của xã",
+      "unit": "Đơn",
+      "topic": "don_thu",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT081",
+      "source_row": 84,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Đơn thư",
+      "name": "Số đơn đã giải quyết xong",
+      "unit": "Đơn",
+      "topic": "don_thu",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT082",
+      "source_row": 85,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Đơn thư",
+      "name": "Tỷ lệ giải quyết đơn thuộc thẩm quyền",
+      "unit": "%",
+      "topic": "don_thu",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT083",
+      "source_row": 86,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Đơn thư",
+      "name": "Số đơn quá hạn, tồn đọng kéo dài",
+      "unit": "Đơn",
+      "topic": "don_thu",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT084",
+      "source_row": 87,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Đơn thư",
+      "name": "Số đơn chuyển cơ quan khác / hướng dẫn",
+      "unit": "Đơn",
+      "topic": "don_thu",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT085",
+      "source_row": 88,
+      "agency": "Trung tâm Phục vụ hành chính công xã",
+      "field": "Thủ tục hành chính",
+      "name": "Số hồ sơ TTHC tiếp nhận",
+      "unit": "Hồ sơ",
+      "topic": "hanh_chinh",
+      "mode": "neutral",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT086",
+      "source_row": 89,
+      "agency": "Trung tâm Phục vụ hành chính công xã",
+      "field": "Thủ tục hành chính",
+      "name": "Tỷ lệ hồ sơ TTHC giải quyết đúng hạn",
+      "unit": "%",
+      "topic": "hanh_chinh",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT087",
+      "source_row": 90,
+      "agency": "Trung tâm Phục vụ hành chính công xã",
+      "field": "Thủ tục hành chính",
+      "name": "Số hồ sơ quá hạn",
+      "unit": "Hồ sơ",
+      "topic": "hanh_chinh",
+      "mode": "lower",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT088",
+      "source_row": 91,
+      "agency": "Trung tâm Phục vụ hành chính công xã",
+      "field": "Chuyển đổi số",
+      "name": "Tỷ lệ hồ sơ nộp trực tuyến toàn trình",
+      "unit": "%",
+      "topic": "hanh_chinh",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT089",
+      "source_row": 92,
+      "agency": "Văn phòng Đảng ủy",
+      "field": "Chỉ đạo điều hành",
+      "name": "Tỷ lệ nhiệm vụ Ban Thường vụ Đảng ủy giao hoàn thành đúng hạn",
+      "unit": "%",
+      "topic": "hanh_chinh",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    },
+    {
+      "id": "CT090",
+      "source_row": 93,
+      "agency": "Văn phòng HĐND và UBND xã",
+      "field": "Chỉ đạo điều hành",
+      "name": "Tỷ lệ nhiệm vụ UBND giao hoàn thành đúng hạn",
+      "unit": "%",
+      "topic": "hanh_chinh",
+      "mode": "higher",
+      "source": "Chỉ tiêu.xlsx / Chỉ tiêu cơ bản"
+    }
+  ],
+  "general": [
+    {
+      "id": "TT001",
+      "name": "Diện tích tự nhiên",
+      "unit": "km²",
+      "group": "Địa bàn"
+    },
+    {
+      "id": "TT002",
+      "name": "Dân số",
+      "unit": "người",
+      "group": "Địa bàn"
+    },
+    {
+      "id": "TT003",
+      "name": "Tổng số hộ dân",
+      "unit": "hộ",
+      "group": "Địa bàn"
+    },
+    {
+      "id": "TT004",
+      "name": "Số thôn",
+      "unit": "thôn",
+      "group": "Địa bàn"
+    },
+    {
+      "id": "TT005",
+      "name": "Số hộ đồng bào DTTS",
+      "unit": "hộ",
+      "group": "Địa bàn"
+    },
+    {
+      "id": "TT006",
+      "name": "Dân số đồng bào DTTS",
+      "unit": "người",
+      "group": "Địa bàn"
+    },
+    {
+      "id": "TT007",
+      "name": "Ủy viên Ban Chấp hành Đảng bộ",
+      "unit": "người",
+      "group": "Tổ chức Đảng"
+    },
+    {
+      "id": "TT008",
+      "name": "Ủy viên Ban Thường vụ Đảng ủy",
+      "unit": "người",
+      "group": "Tổ chức Đảng"
+    },
+    {
+      "id": "TT009",
+      "name": "Số tổ chức đảng trực thuộc",
+      "unit": "tổ chức",
+      "group": "Tổ chức Đảng"
+    },
+    {
+      "id": "TT010",
+      "name": "Số người tham gia BHYT",
+      "unit": "người",
+      "group": "An sinh"
+    },
+    {
+      "id": "TT011",
+      "name": "Số người tham gia BHXH",
+      "unit": "người",
+      "group": "An sinh"
+    },
+    {
+      "id": "TT012",
+      "name": "Số người tham gia BHTN",
+      "unit": "người",
+      "group": "An sinh"
+    },
+    {
+      "id": "TT013",
+      "name": "Số hộ cận nghèo",
+      "unit": "hộ",
+      "group": "An sinh"
+    },
+    {
+      "id": "TT014",
+      "name": "Tổng số hội nghị BTV",
+      "unit": "hội nghị",
+      "group": "Điều hành"
+    },
+    {
+      "id": "TT015",
+      "name": "Tổng số hội nghị BCH",
+      "unit": "hội nghị",
+      "group": "Điều hành"
+    },
+    {
+      "id": "TT016",
+      "name": "Văn bản tiếp nhận",
+      "unit": "văn bản",
+      "group": "Điều hành"
+    },
+    {
+      "id": "TT017",
+      "name": "Văn bản phát hành",
+      "unit": "văn bản",
+      "group": "Điều hành"
+    }
+  ],
+  "thresholds": {
+    "higher": {
+      "green_min": 100,
+      "yellow_min": 80
+    },
+    "lower": {
+      "green_max_ratio": 100,
+      "yellow_max_ratio": 120
+    }
+  },
+  "threshold_status": "DỰ THẢO – CHƯA PHÊ DUYỆT"
+}

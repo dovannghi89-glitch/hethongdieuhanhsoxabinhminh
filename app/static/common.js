@@ -1,0 +1,6 @@
+let SESSION=null;const esc=x=>String(x??'').replace(/[&<>"']/g,y=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[y]));
+async function req(url,method='GET',data=undefined){const o={method,credentials:'same-origin',headers:{}};if(data!==undefined){o.headers['Content-Type']='application/json';o.headers['X-CSRF-Token']=SESSION.csrf;o.body=JSON.stringify(data);}const r=await fetch(url,o);if(r.status===401){location.href='/dang-nhap';throw Error('Chưa đăng nhập');}if(r.status===403&&url==='/api/me'){location.href='/tai-khoan';throw Error('Cần đổi mật khẩu');}const j=await r.json();if(!r.ok)throw Error(j.detail||'Không thực hiện được');return j;}
+async function identify(){SESSION=await req('/api/me');if(SESSION.must_change){location.href='/tai-khoan';throw Error('Đổi mật khẩu trước khi tiếp tục');}return SESSION;}
+function msg(text,error=false){const e=document.querySelector('#notice');if(!e)return;e.innerHTML=`<div class="message ${error?'error':''}">${esc(text)}</div>`;}
+function years(selected=2027){return [2025,2026,2027,2028,2029,2030].map(n=>`<option value="${n}" ${n===selected?'selected':''}>${n}</option>`).join('')}
+function weeks(){return Array.from({length:52},(_,i)=>`<option value="${i+1}">Tuần ${String(i+1).padStart(2,'0')}</option>`).join('')}

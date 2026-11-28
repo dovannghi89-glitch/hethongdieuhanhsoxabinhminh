@@ -1,0 +1,314 @@
+[
+  {
+    "week": 1,
+    "col": "J",
+    "month": 1,
+    "quarter": 1
+  },
+  {
+    "week": 2,
+    "col": "K",
+    "month": 1,
+    "quarter": 1
+  },
+  {
+    "week": 3,
+    "col": "L",
+    "month": 1,
+    "quarter": 1
+  },
+  {
+    "week": 4,
+    "col": "M",
+    "month": 1,
+    "quarter": 1
+  },
+  {
+    "week": 5,
+    "col": "O",
+    "month": 2,
+    "quarter": 1
+  },
+  {
+    "week": 6,
+    "col": "P",
+    "month": 2,
+    "quarter": 1
+  },
+  {
+    "week": 7,
+    "col": "Q",
+    "month": 2,
+    "quarter": 1
+  },
+  {
+    "week": 8,
+    "col": "R",
+    "month": 2,
+    "quarter": 1
+  },
+  {
+    "week": 9,
+    "col": "T",
+    "month": 3,
+    "quarter": 1
+  },
+  {
+    "week": 10,
+    "col": "U",
+    "month": 3,
+    "quarter": 1
+  },
+  {
+    "week": 11,
+    "col": "V",
+    "month": 3,
+    "quarter": 1
+  },
+  {
+    "week": 12,
+    "col": "W",
+    "month": 3,
+    "quarter": 1
+  },
+  {
+    "week": 13,
+    "col": "X",
+    "month": 3,
+    "quarter": 1
+  },
+  {
+    "week": 14,
+    "col": "AA",
+    "month": 4,
+    "quarter": 2
+  },
+  {
+    "week": 15,
+    "col": "AB",
+    "month": 4,
+    "quarter": 2
+  },
+  {
+    "week": 16,
+    "col": "AC",
+    "month": 4,
+    "quarter": 2
+  },
+  {
+    "week": 17,
+    "col": "AD",
+    "month": 4,
+    "quarter": 2
+  },
+  {
+    "week": 18,
+    "col": "AF",
+    "month": 5,
+    "quarter": 2
+  },
+  {
+    "week": 19,
+    "col": "AG",
+    "month": 5,
+    "quarter": 2
+  },
+  {
+    "week": 20,
+    "col": "AH",
+    "month": 5,
+    "quarter": 2
+  },
+  {
+    "week": 21,
+    "col": "AI",
+    "month": 5,
+    "quarter": 2
+  },
+  {
+    "week": 22,
+    "col": "AK",
+    "month": 6,
+    "quarter": 2
+  },
+  {
+    "week": 23,
+    "col": "AL",
+    "month": 6,
+    "quarter": 2
+  },
+  {
+    "week": 24,
+    "col": "AM",
+    "month": 6,
+    "quarter": 2
+  },
+  {
+    "week": 25,
+    "col": "AN",
+    "month": 6,
+    "quarter": 2
+  },
+  {
+    "week": 26,
+    "col": "AO",
+    "month": 6,
+    "quarter": 2
+  },
+  {
+    "week": 27,
+    "col": "AS",
+    "month": 7,
+    "quarter": 3
+  },
+  {
+    "week": 28,
+    "col": "AT",
+    "month": 7,
+    "quarter": 3
+  },
+  {
+    "week": 29,
+    "col": "AU",
+    "month": 7,
+    "quarter": 3
+  },
+  {
+    "week": 30,
+    "col": "AV",
+    "month": 7,
+    "quarter": 3
+  },
+  {
+    "week": 31,
+    "col": "AX",
+    "month": 8,
+    "quarter": 3
+  },
+  {
+    "week": 32,
+    "col": "AY",
+    "month": 8,
+    "quarter": 3
+  },
+  {
+    "week": 33,
+    "col": "AZ",
+    "month": 8,
+    "quarter": 3
+  },
+  {
+    "week": 34,
+    "col": "BA",
+    "month": 8,
+    "quarter": 3
+  },
+  {
+    "week": 35,
+    "col": "BC",
+    "month": 9,
+    "quarter": 3
+  },
+  {
+    "week": 36,
+    "col": "BD",
+    "month": 9,
+    "quarter": 3
+  },
+  {
+    "week": 37,
+    "col": "BE",
+    "month": 9,
+    "quarter": 3
+  },
+  {
+    "week": 38,
+    "col": "BF",
+    "month": 9,
+    "quarter": 3
+  },
+  {
+    "week": 39,
+    "col": "BG",
+    "month": 9,
+    "quarter": 3
+  },
+  {
+    "week": 40,
+    "col": "BK",
+    "month": 10,
+    "quarter": 4
+  },
+  {
+    "week": 41,
+    "col": "BL",
+    "month": 10,
+    "quarter": 4
+  },
+  {
+    "week": 42,
+    "col": "BM",
+    "month": 10,
+    "quarter": 4
+  },
+  {
+    "week": 43,
+    "col": "BN",
+    "month": 10,
+    "quarter": 4
+  },
+  {
+    "week": 44,
+    "col": "BP",
+    "month": 11,
+    "quarter": 4
+  },
+  {
+    "week": 45,
+    "col": "BQ",
+    "month": 11,
+    "quarter": 4
+  },
+  {
+    "week": 46,
+    "col": "BR",
+    "month": 11,
+    "quarter": 4
+  },
+  {
+    "week": 47,
+    "col": "BS",
+    "month": 11,
+    "quarter": 4
+  },
+  {
+    "week": 48,
+    "col": "BU",
+    "month": 12,
+    "quarter": 4
+  },
+  {
+    "week": 49,
+    "col": "BV",
+    "month": 12,
+    "quarter": 4
+  },
+  {
+    "week": 50,
+    "col": "BW",
+    "month": 12,
+    "quarter": 4
+  },
+  {
+    "week": 51,
+    "col": "BX",
+    "month": 12,
+    "quarter": 4
+  },
+  {
+    "week": 52,
+    "col": "BY",
+    "month": 12,
+    "quarter": 4
+  }
+]

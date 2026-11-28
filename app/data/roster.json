@@ -1,0 +1,247 @@
+{
+  "villages": [
+    {
+      "id": "TH01",
+      "name": "An Khương"
+    },
+    {
+      "id": "TH02",
+      "name": "Thọ An"
+    },
+    {
+      "id": "TH03",
+      "name": "Tây Phước"
+    },
+    {
+      "id": "TH04",
+      "name": "Tân Phước Đông"
+    },
+    {
+      "id": "TH05",
+      "name": "Thanh Trà"
+    },
+    {
+      "id": "TH06",
+      "name": "Phước An"
+    },
+    {
+      "id": "TH07",
+      "name": "Trà Lăm"
+    },
+    {
+      "id": "TH08",
+      "name": "Mỹ Long An"
+    },
+    {
+      "id": "TH09",
+      "name": "Mỹ Long Tây"
+    },
+    {
+      "id": "TH10",
+      "name": "Tân Phước"
+    },
+    {
+      "id": "TH11",
+      "name": "Lộc Thanh"
+    }
+  ],
+  "organizations": [
+    {
+      "id": "TC01",
+      "type": "Đảng bộ trực thuộc",
+      "name": "Đảng bộ Quân sự xã"
+    },
+    {
+      "id": "TC02",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Công an xã"
+    },
+    {
+      "id": "TC03",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Ban Xây dựng Đảng"
+    },
+    {
+      "id": "TC04",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ cơ quan Ủy ban Kiểm tra Đảng ủy"
+    },
+    {
+      "id": "TC05",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Văn phòng Đảng ủy"
+    },
+    {
+      "id": "TC06",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Cơ quan Ủy ban Mặt trận Tổ quốc và các Đoàn thể xã"
+    },
+    {
+      "id": "TC07",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Văn phòng HĐND và UBND xã"
+    },
+    {
+      "id": "TC08",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Phòng Kinh tế xã"
+    },
+    {
+      "id": "TC09",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Phòng Văn hóa - Xã hội xã"
+    },
+    {
+      "id": "TC10",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Trung tâm phục vụ hành chính công và cung ứng dịch vụ công xã"
+    },
+    {
+      "id": "TC11",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Trường Mầm non Bình Minh"
+    },
+    {
+      "id": "TC12",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Trường Tiểu học và THCS Bình Minh"
+    },
+    {
+      "id": "TC13",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Trường Tiểu học và THCS An Khương"
+    },
+    {
+      "id": "TC14",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Tân Phước"
+    },
+    {
+      "id": "TC15",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Lộc Thanh"
+    },
+    {
+      "id": "TC16",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Thanh Trà"
+    },
+    {
+      "id": "TC17",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Tân Phước Đông"
+    },
+    {
+      "id": "TC18",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Mỹ Long An"
+    },
+    {
+      "id": "TC19",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Mỹ Long Tây"
+    },
+    {
+      "id": "TC20",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Tây Phước"
+    },
+    {
+      "id": "TC21",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn An Khương"
+    },
+    {
+      "id": "TC22",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Thọ An"
+    },
+    {
+      "id": "TC23",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Phước An"
+    },
+    {
+      "id": "TC24",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ thôn Trà Lăm"
+    },
+    {
+      "id": "TC25",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Hợp tác xã Dịch vụ Nông nghiệp Bình Minh"
+    },
+    {
+      "id": "TC26",
+      "type": "Chi bộ trực thuộc",
+      "name": "Chi bộ Trạm Y tế Bình Minh"
+    }
+  ],
+  "staff": [
+    {
+      "id": "NS01",
+      "name": "Văn phòng Đảng ủy",
+      "group": "Khối Đảng"
+    },
+    {
+      "id": "NS02",
+      "name": "Ban Xây dựng Đảng",
+      "group": "Khối Đảng"
+    },
+    {
+      "id": "NS03",
+      "name": "Ủy ban Kiểm tra Đảng ủy",
+      "group": "Khối Đảng"
+    },
+    {
+      "id": "NS04",
+      "name": "Thường trực HĐND và các Ban HĐND",
+      "group": "Khối HĐND"
+    },
+    {
+      "id": "NS05",
+      "name": "Lãnh đạo UBND xã",
+      "group": "Khối UBND"
+    },
+    {
+      "id": "NS06",
+      "name": "Văn phòng HĐND và UBND xã",
+      "group": "Khối UBND"
+    },
+    {
+      "id": "NS07",
+      "name": "Phòng Kinh tế",
+      "group": "Khối UBND"
+    },
+    {
+      "id": "NS08",
+      "name": "Phòng Văn hóa - Xã hội",
+      "group": "Khối UBND"
+    },
+    {
+      "id": "NS09",
+      "name": "Trung tâm Phục vụ hành chính công",
+      "group": "Khối UBND"
+    },
+    {
+      "id": "NS10",
+      "name": "Cơ quan Ủy ban MTTQ Việt Nam xã",
+      "group": "Khối MTTQ"
+    },
+    {
+      "id": "NS11",
+      "name": "Công an xã",
+      "group": "Lực lượng vũ trang"
+    },
+    {
+      "id": "NS12",
+      "name": "Ban Chỉ huy quân sự xã",
+      "group": "Lực lượng vũ trang"
+    },
+    {
+      "id": "NS13",
+      "name": "Khối sự nghiệp công lập (tổng hợp)",
+      "group": "Sự nghiệp công lập"
+    }
+  ]
+}

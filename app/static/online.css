@@ -1,0 +1,8 @@
+/* Keep the approved multi-colour dashboard layout. Only add online controls. */
+.top{min-height:76px}.top .headline h1{font-size:clamp(17px,2.2vw,24px)}
+.online-header-tools{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;background:#092a50;border-bottom:1px solid #215178}
+.online-header-tools a,.online-header-tools button{border:1px solid #3f719d;border-radius:8px;color:#e8f5ff;background:#134673;padding:9px 13px;text-decoration:none;font-weight:700;font-size:12px;white-space:nowrap;cursor:pointer}
+.online-header-tools a:hover,.online-header-tools button:hover{background:#2169a3}.online-header-tools .who{color:#d5e7f8;font-size:12px;margin-right:auto;max-width:360px}.online-header-tools .logout{background:#413956}
+.online-menu-item{display:block!important;text-decoration:none;color:#dbeefe;padding:12px 10px;border:1px solid #295d88;border-radius:7px;margin-top:6px;font-size:11px;font-weight:700;background:#12395e}
+.online-menu-item:hover{background:#195281}.synced-note{margin-left:8px;font-size:11px;color:#9bd6c0}
+@media(max-width:750px){.online-header-tools{justify-content:flex-start;padding:8px;gap:5px}.online-header-tools .who{width:100%;max-width:none;font-size:11px}.online-header-tools a,.online-header-tools button{padding:9px;font-size:11px}.top{min-height:64px}}

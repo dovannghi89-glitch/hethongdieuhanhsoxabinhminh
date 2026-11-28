@@ -1,0 +1,1 @@
+(async()=>{await identify();if(SESSION.role!=='admin'){location.href='/bang-dieu-hanh';return;}const d=await req('/api/audit');document.querySelector('#tbody').innerHTML=d.events.map(e=>`<tr><td>${esc(e.at)}</td><td>${esc(e.actor)}</td><td>${esc(e.action)}</td><td>${esc(e.subject)}</td></tr>`).join('');})().catch(console.error);

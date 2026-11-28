@@ -1,0 +1,52 @@
+
+(async()=>{
+ await identify();
+ if(!['admin','editor'].includes(SESSION.role)){location.href='/bang-dieu-hanh';return}
+ document.querySelector('#admin-panel').style.display=SESSION.role==='admin'?'block':'none';
+ document.querySelector('#review-link').style.display=SESSION.role==='admin'?'':'none';
+ const r=await fetch('/api/excel-agencies',{credentials:'same-origin'});if(!r.ok)throw Error('Không tải được danh mục đơn vị');
+ const info=await r.json(),choice=document.querySelector('#agency');
+ for(const a of info.agencies){let op=document.createElement('option');op.value=a.code;op.textContent=a.name;choice.appendChild(op)}
+ choice.onchange=()=>document.querySelector('#template').href='/api/mau-excel-don-vi?agency='+encodeURIComponent(choice.value);
+ choice.onchange();
+ document.querySelector('#upload-agency').onsubmit=async ev=>{
+  ev.preventDefault(); const file=document.querySelector('#agency-file').files[0];if(!file)return;
+  if(file.size>10*1024*1024){msg('Tệp Excel lớn hơn 10 MB',true);return}
+  let fd=new FormData();fd.append('file',file);fd.append('action','preview');
+  const btn=ev.target.querySelector('button');btn.disabled=true;msg('Đang kiểm tra biểu Excel và số liệu các tuần...');
+  try{
+   let res=await fetch('/api/import-don-vi',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:fd,credentials:'same-origin'});
+   let data=await res.json();if(!res.ok)throw Error(data.detail||'Không đọc được Excel');
+   msg(`Đơn vị ${data.agency} – năm ${data.year}: ${data.changed_cells} ô mới/thay đổi, ${data.unchanged_cells} ô đã có giữ nguyên, ${data.affected_weeks.length} tuần cần cập nhật. Có ${data.overwrite_cells} ô sẽ thay giá trị cũ.`);
+   let area=document.querySelector('#preview');area.replaceChildren();
+   if(!data.changed_cells){area.textContent='Không có thay đổi để nạp.';return}
+   let confirm=document.createElement('button');confirm.className='btn gold';confirm.textContent='XÁC NHẬN NẠP '+data.changed_cells+' Ô DỮ LIỆU';
+   area.appendChild(confirm);
+   confirm.onclick=async()=>{
+    if(data.overwrite_cells&&!window.confirm(`Có ${data.overwrite_cells} ô đã lưu sẽ được thay đổi. Anh/chị xác nhận?`))return;
+    let send=new FormData();send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
+    confirm.disabled=true;
+    try{let response=await fetch('/api/import-don-vi',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:send,credentials:'same-origin'});let j=await response.json();if(!response.ok)throw Error(j.detail||'Nạp lỗi');msg(j.message+' – '+j.changed_cells+' ô; '+j.affected_weeks.length+' tuần.');area.replaceChildren();}
+    catch(e){msg(e.message,true)}finally{confirm.disabled=false}
+   };
+  }catch(e){msg(e.message,true);document.querySelector('#preview').replaceChildren()}finally{btn.disabled=false}
+ };
+ const adminForm=document.querySelector('#upload');
+ adminForm.onsubmit=async e=>{
+  e.preventDefault();let file=document.querySelector('#file').files[0];if(!file)return;
+  const btn=e.target.querySelector('button');btn.disabled=true;
+  let previewToken='';
+  const fetchImport=async action=>{
+    let form=new FormData();form.append('file',file);form.append('action',action);if(action==='commit'){form.append('confirm','yes');form.append('preview_token',previewToken);}
+    let r=await fetch('/api/import-xlsx',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:form,credentials:'same-origin'});
+    let j=await r.json();if(!r.ok)throw Error(j.detail||'Lỗi nạp file');return j;
+  };
+  msg('Đang kiểm tra file Excel tổng hợp...');
+  try{
+    let p=await fetchImport('preview');previewToken=p.preview_token;
+    const yes=window.confirm(`Xác nhận công bố Excel năm ${p.year}, tuần ${p.week}: ${p.changed_cells} ô thay đổi, ${p.reports} kỳ/đơn vị được duyệt. Có ${p.overwrite_cells} ô sẽ ghi đè dữ liệu cũ, ${p.targets_changed} chỉ tiêu kế hoạch thay đổi. Tiếp tục?`);
+    if(!yes){msg('Đã hủy trước khi ghi dữ liệu');return}
+    let j=await fetchImport('commit');msg(j.message);
+  }catch(ex){msg(ex.message,true)}finally{btn.disabled=false}
+ };
+})().catch(e=>msg(e.message,true));
