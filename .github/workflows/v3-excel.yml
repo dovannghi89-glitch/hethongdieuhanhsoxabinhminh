@@ -17,3 +17,5 @@ jobs:
 
       - run: PYTHONPATH=. python tests/test_calendar.py
       - run: node --check app/static/calendar.js
+
+      - run: node --check app/static/presentation.js && node --check app/static/online.js
