@@ -105,7 +105,7 @@ class PresentationSetting(Base):
     config=Column(Text,nullable=False)
     updated_at=Column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc),nullable=False)
 
-PRESENTATION_SLIDES=('overview','party','economy','social','security','weekly','alerts')
+PRESENTATION_SLIDES=('overview','party','economy','social','security','weekly','alerts','calendar')
 PRESENTATION_DEFAULT={
     'enabled':True,'interval':30,'loop':True,'showClock':True,
     'showPeriod':True,'slides':list(PRESENTATION_SLIDES)
@@ -130,7 +130,7 @@ def validate_presentation_config(payload):
     if type(n) is not int or n not in (15,30,45,60,90,120):
         raise ValueError('Thời gian phải là 15, 30, 45, 60, 90 hoặc 120 giây')
     slides=payload['slides']
-    if not isinstance(slides,list) or not 1<=len(slides)<=7 or len(set(str(x) for x in slides))!=len(slides) or not all(type(x) is str and x in PRESENTATION_SLIDES for x in slides):
+    if not isinstance(slides,list) or not 1<=len(slides)<=len(PRESENTATION_SLIDES) or len(set(str(x) for x in slides))!=len(slides) or not all(type(x) is str and x in PRESENTATION_SLIDES for x in slides):
         raise ValueError('Phải chọn ít nhất một màn hình và không lặp màn hình')
     return {key:payload[key] for key in wanted}
 
