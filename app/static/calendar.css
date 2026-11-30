@@ -37,3 +37,32 @@ body:not(.tv) .calempty{color:#c7d9ed}
 body:not(.tv) .calmonth .calday .caldate,body:not(.tv) .calmonth .calday .caldate strong,body:not(.tv) .calmonth .calday .caldate span{color:#f1f5ff}
 @media(max-width:680px){.calevent{padding:12px}.calevent .calactions .btn{font-size:12px;padding:6px 8px}}
 @media print{body:not(.tv) .calday .caldate,body:not(.tv) .calday .caldate strong,body:not(.tv) .calday .caldate span,body:not(.tv) .calempty{color:#111!important;text-shadow:none}.calevent{box-shadow:none}.calevent .calactions{display:none!important}}
+
+/* Calendar-only light theme; preserve the separate TV mode and dashboard. */
+body:not(.tv){background:linear-gradient(125deg,#f3f6fa,#fbfcfe 65%,#edf3f8);color:#203348}
+body:not(.tv) .wrap{max-width:1400px}
+body:not(.tv) .brand h1{color:#9f242a}
+body:not(.tv) .brand small{color:#526579}
+body:not(.tv) .panel{background:rgba(255,255,255,.94);border:1px solid #e0e7ef;box-shadow:0 5px 20px #20334809;color:#203348}
+body:not(.tv) .panel h2{color:#203348}
+body:not(.tv) .calhero{background:linear-gradient(115deg,#fff4f3,#fffaf8);border:1px solid #eed9d9;color:#7f1d25;box-shadow:0 3px 15px #7f1d2508}
+body:not(.tv) .calhero h1{color:#9f242a}
+body:not(.tv) .calhero h2{color:#526579}
+body:not(.tv) .calday{border-bottom-color:#e5eaf0}
+body:not(.tv) .calday .caldate,body:not(.tv) .calday .caldate strong,body:not(.tv) .calmonth .calday .caldate strong{color:#203348;text-shadow:none}
+body:not(.tv) .calday .caldate span,body:not(.tv) .calmonth .calday .caldate span{color:#64748b}
+body:not(.tv) .calempty{color:#64748b}
+body:not(.tv) .calmonth .calday{border-color:#e0e7ef}
+body:not(.tv) .calevent{background:linear-gradient(120deg,#f5f8fc,#ffffff);background:linear-gradient(120deg,color-mix(in srgb,var(--accent,#2563eb) 10%,white),color-mix(in srgb,var(--accent,#2563eb) 3%,white));box-shadow:0 2px 8px #20334809}
+body:not(.tv) .tools a,body:not(.tv) .btn{background:#edf3fa;border:1px solid #d3e0ee;color:#244c72;box-shadow:none}
+body:not(.tv) .tools a:hover,body:not(.tv) .btn:hover{background:#dceaf8;color:#153c60}
+body:not(.tv) .btn.gold{background:#9f242a;color:white;border:1px solid #9f242a}
+body:not(.tv) .calactions .btn{background:#ffffffb8;border:1px solid #cbd9e8;color:#34516e}
+body:not(.tv) .caltools input,body:not(.tv) .caltools select,body:not(.tv) #editor input,body:not(.tv) #editor textarea,body:not(.tv) #editor select{background:white;color:#203348;border:1px solid #cbd5e1;border-radius:8px;padding:9px;max-width:100%}
+body:not(.tv) #editor label{color:#34465a}
+body:not(.tv) a{color:#22558c}
+body:not(.tv) .message{background:#e7f6ed;border-color:#a9d7ba;color:#166534}
+body:not(.tv) .message.error{background:#fff0f0;border-color:#edb9b9;color:#991b1b}
+body:not(.tv) dialog{background:white;color:#203348;border:1px solid #d6e0ea;border-radius:12px;max-width:90vw;max-height:85vh;overflow:auto;padding:20px}
+body:not(.tv) dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{body:not(.tv),body:not(.tv) .panel,body:not(.tv) .calhero,body:not(.tv) .calevent{background:white!important;color:black!important;box-shadow:none!important}body:not(.tv) .calhero h1,body:not(.tv) .calhero h2{color:black!important}}
