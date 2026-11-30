@@ -185,6 +185,9 @@ def seed_admin():
 
 def setup():
     Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        if db.scalar(select(Entry.id).where(Entry.agency=='ADMIN',Entry.code.like('DAN:%')).limit(1)) is not None:
+            raise RuntimeError('Cần chạy công cụ migrate_v3 trên bản sao đã sao lưu trước khi khởi động V3.')
     seed_admin()
 
 @asynccontextmanager
@@ -305,7 +308,7 @@ def require_preview_token(form, expected):
 
 def managed_agency(user,agency):
     if user.role=='viewer':raise HTTPException(403,'Tài khoản chỉ xem không được nhập dữ liệu')
-    if agency!='ADMIN' and agency not in AGENCY_NAME:raise HTTPException(422,'Đầu mối không tồn tại')
+    if agency not in AGENCY_NAME:raise HTTPException(422,'Đầu mối không tồn tại')
     if user.role!='admin' and user.agency!=agency:raise HTTPException(403,'Không được nhập số liệu của cơ quan khác')
     return agency
 
@@ -329,6 +332,9 @@ def login_page(request:Request,db=Depends(getdb)):
 async def login(request:Request,db=Depends(getdb)):
     verify_csrf(request)
     body=await request.json();name=str(body.get('username','')).strip()[:70];pwd=str(body.get('password',''))
+    # Exact legacy username first; lowercase fallback for agency accounts.
+    exact=db.scalar(select(User).where(User.username==name))
+    if exact is None: name=name.lower()
     src=(request.client.host if request.client else '')+':'+name
     prior=db.scalars(select(Failure).where(Failure.subject==src,Failure.created>datetime.now(timezone.utc)-timedelta(minutes=20))).all()
     if len(prior)>=7:raise HTTPException(429,'Đã vượt quá số lần đăng nhập. Vui lòng thử lại sau.')
@@ -439,7 +445,7 @@ def users_page(request:Request,db=Depends(getdb)):
 def catalog(request:Request,agency:str='',db=Depends(getdb)):
     u=auth(request,db)
     agency=managed_agency(u,agency or (u.agency if u.role!='admin' else 'VPDU'))
-    return {'agency':agency,'agencies':[{'code':'ADMIN','name':'Văn phòng Đảng ủy – số liệu thôn'}]+[{'code':a,'name':b} for a,b,_ in AGENCIES] if u.role=='admin' else [{'code':u.agency,'name':AGENCY_NAME[u.agency]}], 'metrics':[{k:m.get(k) for k in ('id','name','unit','rule','category','group','status')} for m in METRICS.values() if m['agency_code']==agency and m['id'] not in DERIVED_CODES], 'years':YEARS}
+    return {'agency':agency,'agencies':[{'code':a,'name':b} for a,b,_ in AGENCIES] if u.role=='admin' else [{'code':u.agency,'name':AGENCY_NAME[u.agency]}], 'metrics':[{k:m.get(k) for k in ('id','name','unit','rule','category','group','status')} for m in METRICS.values() if m['agency_code']==agency and m['id'] not in DERIVED_CODES], 'years':YEARS}
 
 @app.get('/api/entries')
 def entries(request:Request,year:int,week:int,agency:str='',db=Depends(getdb)):
@@ -517,14 +523,14 @@ def reviews(request:Request,year:int=2027,week:int=1,db=Depends(getdb)):
     admin(request,db);checked_period(year,week)
     rows=db.scalars(select(Report).where(Report.year==year,Report.week==week)).all()
     by={r.agency:r for r in rows}
-    return {'rows':[{'agency':code,'name':name,'status':by[code].status if code in by else 'missing','submitted_at':by[code].submitted_at.isoformat() if code in by and by[code].submitted_at else None,'note':by[code].note if code in by else '', 'count':len(db.scalars(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==code)).all())} for code,name in [('ADMIN','11 thôn – Văn phòng Đảng ủy')]+[(a,b) for a,b,_ in AGENCIES]]}
+    return {'rows':[{'agency':code,'name':name,'status':by[code].status if code in by else 'missing','submitted_at':by[code].submitted_at.isoformat() if code in by and by[code].submitted_at else None,'note':by[code].note if code in by else '', 'count':len(db.scalars(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==code)).all())} for code,name in [(a,b) for a,b,_ in AGENCIES]]}
 
 @app.post('/api/review')
 async def review(request:Request,db=Depends(getdb)):
     verify_csrf(request);u=admin(request,db);p=await request.json()
     year=int(p.get('year',0));week=int(p.get('week',0));checked_period(year,week)
     agency=str(p.get('agency',''));action=str(p.get('action',''))
-    if agency!='ADMIN' and agency not in AGENCY_NAME:raise HTTPException(422,'Sai cơ quan')
+    if agency not in AGENCY_NAME:raise HTTPException(422,'Sai cơ quan')
     if action not in ('approve','reject','reopen'):raise HTTPException(422,'Sai thao tác')
     r=getreport(db,year,week,agency)
     if not r:raise HTTPException(404,'Chưa có báo cáo')
@@ -542,7 +548,7 @@ async def review(request:Request,db=Depends(getdb)):
 def period_view(request:Request,year:int,period:str='year',index:int=1,db=Depends(getdb)):
     auth(request,db)
     if year not in YEARS:raise HTTPException(422,'Năm phải từ 2025 đến 2030')
-    all_reports=db.scalars(select(Report).where(Report.year==year,Report.status=='approved')).all()
+    all_reports=db.scalars(select(Report).where(Report.year==year,Report.status=='approved',Report.agency.in_(list(AGENCY_NAME)))).all()
     allowed={(r.year,r.week,r.agency) for r in all_reports}
     all_entries=db.scalars(select(Entry).where(Entry.year==year)).all()
     records=[(r.year,r.week,r.code,r.value if METRICS.get(r.code,{}).get('rule')=='TRẠNG THÁI' else float(r.value))
@@ -620,7 +626,7 @@ def delete_header_logo(request:Request,db=Depends(getdb)):
 @app.get('/api/snapshots')
 def snapshots(request:Request,db=Depends(getdb)):
     auth(request,db)
-    approved=db.scalars(select(Report).where(Report.status=='approved')).all()
+    approved=db.scalars(select(Report).where(Report.status=='approved',Report.agency.in_(list(AGENCY_NAME)))).all()
     aw={(x.year,x.week,x.agency) for x in approved}
     rows=db.scalars(select(Entry)).all()
     data=[(r.year,r.week,r.code,r.value if METRICS.get(r.code,{}).get('rule')=='TRẠNG THÁI' else float(r.value)) for r in rows if (r.year,r.week,r.agency) in aw and r.code in METRICS]
@@ -665,7 +671,7 @@ async def reset(request:Request,db=Depends(getdb)):
 
 @app.get('/api/export')
 def export(request:Request,db=Depends(getdb)):
-    u=admin(request,db);approved=db.scalars(select(Report).where(Report.status=='approved')).all();key={(r.year,r.week,r.agency) for r in approved}
+    u=admin(request,db);approved=db.scalars(select(Report).where(Report.status=='approved',Report.agency.in_(list(AGENCY_NAME)))).all();key={(r.year,r.week,r.agency) for r in approved}
     rows=db.scalars(select(Entry).order_by(Entry.year,Entry.week,Entry.agency)).all()
     buf=io.StringIO();writer=csv.writer(buf);writer.writerow(['Năm','Tuần','Đơn vị','Mã','Giá trị','Ghi chú'])
     def csv_safe(value):
@@ -750,7 +756,6 @@ def excel_agencies(request:Request,db=Depends(getdb)):
     u=auth(request,db)
     if u.role=='viewer':raise HTTPException(403,'Tài khoản chỉ xem')
     entries=[{'code':code,'name':name} for code,name,_ in AGENCIES]
-    entries.append({'code':'ADMIN','name':'Văn phòng Đảng ủy – 11 thôn'})
     return {'agencies':entries if u.role=='admin' else [e for e in entries if e['code']==u.agency],
             'role':u.role,'agency':u.agency,'years':YEARS}
 
@@ -915,55 +920,63 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     raw=await file.read(10*1024*1024+1)
     try:book=read_xlsx(raw)
     except Exception as ex:raise HTTPException(422,str(ex))
-    base=book.get('Chỉ tiêu cơ bản') or {}
-    if not base:raise HTTPException(422,'Không tìm thấy sheet Chỉ tiêu cơ bản')
-    try:year=int(float(base.get('K95','')));week=int(float(base.get('K94','')))
-    except ValueError:raise HTTPException(422,'Chưa chọn năm ở K95 hoặc tuần chốt tại K94')
-    checked_period(year,week)
-    from .core import WEEKS
-    selected_weeks=v21_import_weeks(form)
-    all_entries=[];targets=[]
-    for i,m in enumerate(META['indicators'],start=2):
-        if not base.get(f'A{i}'):
-            if any(base.get(f'{w["col"]}{i}') is not None for w in WEEKS):raise HTTPException(422,f'Thiếu mã tại A{i}')
-            continue
-        if base.get(f'A{i}')!=m['id']:raise HTTPException(422,f'Sai thứ tự mã chỉ tiêu tại A{i}: cần {m["id"]}')
-        code=m['id'];agency=METRICS[code]['agency_code']
-        if str(form.get('period','all'))=='all' and base.get(f'F{i}'):
-            targets.append((code,base[f'F{i}']))
-        for weekcol in WEEKS:
-            value=base.get(f'{weekcol["col"]}{i}')
-            if value is not None:all_entries.append((agency,weekcol['week'],code,value))
-    for i,m in enumerate(META['general'],start=2):
-        code=m['id'];value=(book.get('Thông tin chung') or {}).get(f'D{i}')
-        if value and code not in ('TT002','TT003','TT004','TT005','TT006','TT009','TT014','TT015'):
-            all_entries.append((METRICS[code]['agency_code'],week,code,value))
-    # Detailed sheets are a snapshot at the selected week, not 52 separate entries.
-    detail=[('Dân cư 11 thôn','villages','DAN',[('C','households'),('D','population'),('E','poor'),('F','nearPoor'),('G','minorityHouseholds'),('H','minorityPopulation'),('I','policyHouseholds')]),
-            ('Tổ chức Đảng','organizations','DANG',[('D','official'),('E','probationary')]),
-            ('Nhân sự cơ quan','staff','NS',[('D','cadres'),('E','civil'),('F','public'),('G','other'),('I','quota')])]
-    for sheet,group,prefix,fields in detail:
-        cells=book.get(sheet) or {}
-        if not cells:continue
-        for idx,item in enumerate(ROSTER[group],start=2):
-            if not cells.get(f'A{idx}'):
-                if any(cells.get(f'{col}{idx}') is not None for col,_ in fields):raise HTTPException(422,f'{sheet}!A{idx}: thiếu mã')
+    is_v3='TONG_HOP_QUAN_TRI' in book
+    if is_v3:
+        from .v3_helpers import aggregate_rows
+        year,all_entries=aggregate_rows(book['TONG_HOP_QUAN_TRI'])
+        selected_weeks=v21_import_weeks(form)
+        week=max(selected_weeks);targets=[]
+    else:
+        base=book.get('Chỉ tiêu cơ bản') or {}
+        if not base:raise HTTPException(422,'Không tìm thấy sheet Chỉ tiêu cơ bản')
+        try:year=int(float(base.get('K95','')));week=int(float(base.get('K94','')))
+        except ValueError:raise HTTPException(422,'Chưa chọn năm ở K95 hoặc tuần chốt tại K94')
+        checked_period(year,week)
+        from .core import WEEKS
+        selected_weeks=v21_import_weeks(form)
+        all_entries=[];targets=[]
+        for i,m in enumerate(META['indicators'],start=2):
+            if not base.get(f'A{i}'):
+                if any(base.get(f'{w["col"]}{i}') is not None for w in WEEKS):raise HTTPException(422,f'Thiếu mã tại A{i}')
                 continue
-            if cells.get(f'A{idx}')!=item['id']:raise HTTPException(422,f'{sheet}!A{idx}: mã đơn vị không đúng')
-            for col,field in fields:
-                value=cells.get(f'{col}{idx}')
+            if base.get(f'A{i}')!=m['id']:raise HTTPException(422,f'Sai thứ tự mã chỉ tiêu tại A{i}: cần {m["id"]}')
+            code=m['id'];agency=METRICS[code]['agency_code']
+            if str(form.get('period','all'))=='all' and base.get(f'F{i}'):
+                targets.append((code,base[f'F{i}']))
+            for weekcol in WEEKS:
+                value=base.get(f'{weekcol["col"]}{i}')
+                if value is not None:all_entries.append((agency,weekcol['week'],code,value))
+        for i,m in enumerate(META['general'],start=2):
+            code=m['id'];value=(book.get('Thông tin chung') or {}).get(f'D{i}')
+            if value and code not in ('TT002','TT003','TT004','TT005','TT006','TT009','TT014','TT015'):
+                all_entries.append((METRICS[code]['agency_code'],week,code,value))
+        # Detailed sheets are a snapshot at the selected week, not 52 separate entries.
+        detail=[('Dân cư 11 thôn','villages','DAN',[('C','households'),('D','population'),('E','poor'),('F','nearPoor'),('G','minorityHouseholds'),('H','minorityPopulation'),('I','policyHouseholds')]),
+                ('Tổ chức Đảng','organizations','DANG',[('D','official'),('E','probationary')]),
+                ('Nhân sự cơ quan','staff','NS',[('D','cadres'),('E','civil'),('F','public'),('G','other'),('I','quota')])]
+        for sheet,group,prefix,fields in detail:
+            cells=book.get(sheet) or {}
+            if not cells:continue
+            for idx,item in enumerate(ROSTER[group],start=2):
+                if not cells.get(f'A{idx}'):
+                    if any(cells.get(f'{col}{idx}') is not None for col,_ in fields):raise HTTPException(422,f'{sheet}!A{idx}: thiếu mã')
+                    continue
+                if cells.get(f'A{idx}')!=item['id']:raise HTTPException(422,f'{sheet}!A{idx}: mã đơn vị không đúng')
+                for col,field in fields:
+                    value=cells.get(f'{col}{idx}')
+                    if value is not None:
+                        code=f'{prefix}:{item["id"]}:{field}';all_entries.append((METRICS[code]['agency_code'],week,code,value))
+        # Meetings sheet is year-to-date; subtract earlier entered totals, so it does not double count.
+        conf=book.get('Hội nghị BTV BCH') or {}
+        for line,typ in ((2,'btv'),(3,'bch')):
+            for col,field in [('C','regular'),('D','extra')]:
+                value=conf.get(f'{col}{line}')
                 if value is not None:
-                    code=f'{prefix}:{item["id"]}:{field}';all_entries.append((METRICS[code]['agency_code'],week,code,value))
-    # Meetings sheet is year-to-date; subtract earlier entered totals, so it does not double count.
-    conf=book.get('Hội nghị BTV BCH') or {}
-    for line,typ in ((2,'btv'),(3,'bch')):
-        for col,field in [('C','regular'),('D','extra')]:
-            value=conf.get(f'{col}{line}')
-            if value is not None:
-                code=f'HN:{typ}:{field}';all_entries.append(('VPDU',week,code,value))
+                    code=f'HN:{typ}:{field}';all_entries.append(('VPDU',week,code,value))
     # Admin-only aggregate upload: preview then explicit confirm; the admin's
     # successful commit publishes immediately, whereas editor uploads still wait.
     all_entries=[e for e in all_entries if e[1] in selected_weeks and str(e[3]).strip()!='']
+    if is_v3 and not all_entries:raise HTTPException(422,'Không có dữ liệu trong kỳ đã chọn')
     groups={(a,w) for a,w,_,_ in all_entries}
     from decimal import Decimal
     validated=[]
@@ -976,7 +989,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
                 if m['category'] in ('village','party','staff','meeting') and (num<0 or num!=num.to_integral_value()):raise ValueError()
                 if m['unit']=='%' and (num<0 or num>100):raise ValueError()
                 # meeting from Excel cumulative: convert to this week's increment
-                if code.startswith('HN:'):
+                if code.startswith('HN:') and not is_v3:
                     previous=db.scalars(select(Entry).where(Entry.year==year,Entry.week<week,Entry.agency==agency,Entry.code==code)).all()
                     old=sum(Decimal(e.value) for e in previous)
                     num-=old
@@ -1051,7 +1064,7 @@ def agency_details(request:Request,year:int=2026,week:int=52,agency:str='',db=De
         raise HTTPException(422,'Đơn vị không có trong danh mục')
     assigned=[(k,v) for k,v in METRICS.items()
               if v['agency_code'] in ([agency] if agency else AGENCY_NAME.keys()) and k not in DERIVED_CODES
-              and v.get('category') not in ('village','party','staff','meeting')]
+              and v.get('category') not in ('party','staff','meeting')]
     want={k for k,_ in assigned}
     approved=db.scalars(select(Report).where(Report.year==year,Report.week<=week,Report.status=='approved')).all()
     ok={(r.week,r.agency) for r in approved}
@@ -1159,12 +1172,11 @@ def admin_data_page(request:Request,db=Depends(getdb)):
 @app.get('/api/admin/data-catalog')
 def admin_data_catalog(request:Request,agency:str='VPDU',db=Depends(getdb)):
     admin(request,db)
-    if agency!='ADMIN' and agency not in AGENCY_NAME:raise HTTPException(422,'Đơn vị không hợp lệ')
+    if agency not in AGENCY_NAME:raise HTTPException(422,'Đơn vị không hợp lệ')
     items=sorted((m for m in METRICS.values() if m['agency_code']==agency
                   and m['id'] not in DERIVED_CODES),
                  key=lambda m:(metric_group(m),m['id']))
-    return {'agencies':[{'code':'ADMIN','name':'Văn phòng Đảng ủy – số liệu 11 thôn'}]
-            +[{'code':c,'name':name} for c,name,_ in AGENCIES],
+    return {'agencies':[{'code':c,'name':name} for c,name,_ in AGENCIES],
             'metrics':[{'code':m['id'],'name':m['name'],'unit':m.get('unit',''),
                         'rule':m['rule'],'group':metric_group(m),
                         'status':m.get('status','')} for m in items], 'years':YEARS}
@@ -1174,7 +1186,7 @@ def admin_data_entry(request:Request,year:int,week:int,agency:str,code:str,db=De
     u=admin(request,db);checked_period(year,week)
     metric=METRICS.get(code)
     if (not metric or code in DERIVED_CODES or
-        metric['agency_code']!=agency or (agency!='ADMIN' and agency not in AGENCY_NAME)):
+        metric['agency_code']!=agency or (agency not in AGENCY_NAME)):
         raise HTTPException(422,'Mã chỉ tiêu không thuộc đơn vị hoặc được hệ thống tự tính')
     entry=db.scalar(select(Entry).where(Entry.year==year,Entry.week==week,
                     Entry.agency==agency,Entry.code==code))
@@ -1201,7 +1213,7 @@ async def admin_data_change(request:Request,db=Depends(getdb)):
     checked_period(year,week)
     agency=str(p.get('agency',''));code=str(p.get('code',''))
     m=METRICS.get(code)
-    if not m or code in DERIVED_CODES or m['agency_code']!=agency or (agency!='ADMIN' and agency not in AGENCY_NAME):
+    if not m or code in DERIVED_CODES or m['agency_code']!=agency or (agency not in AGENCY_NAME):
         raise HTTPException(403,'Chỉ tiêu không thuộc đơn vị hoặc không được nhập trực tiếp')
     if p.get('confirm')!='yes':raise HTTPException(422,'Chưa xác nhận điều chỉnh dữ liệu')
     reason=str(p.get('reason','')).strip()
@@ -1289,7 +1301,7 @@ def v21_scope(db,p,lock=False):
     try:year=int(p.get('year',0));index=int(p.get('index',1))
     except (ValueError,TypeError):raise HTTPException(422,'Năm/kỳ không hợp lệ')
     agency=str(p.get('agency',''))
-    if agency!='ALL' and agency!='ADMIN' and agency not in AGENCY_NAME:raise HTTPException(422,'Đơn vị không hợp lệ')
+    if agency!='ALL' and agency not in AGENCY_NAME:raise HTTPException(422,'Đơn vị không hợp lệ')
     if scope!='all' and year not in YEARS:raise HTTPException(422,'Năm không hợp lệ')
     weeks=v21_weeks(scope,index)
     def rows(model):
@@ -1352,6 +1364,7 @@ async def v21_restore(backup_id:int,request:Request,db=Depends(getdb)):
     r=db.scalar(select(PeriodBackup).where(PeriodBackup.id==backup_id).with_for_update())
     if not r or r.restored:raise HTTPException(409,'Bản sao không có hoặc đã khôi phục')
     data=json.loads(r.payload)
+    if any(x['agency']=='ADMIN' for x in data['entries']+data['reports']):raise HTTPException(409,'Bản sao cũ ADMIN cần chuyển đổi ngoại tuyến trước khi phục hồi')
     # Restore only an untouched scope; never overwrite new reports or entries.
     _,existing,reports=v21_scope(db,data['scope'],True)
     if existing or reports:raise HTTPException(409,'Phạm vi đã có dữ liệu mới; không ghi đè khi khôi phục')
@@ -1433,3 +1446,6 @@ async def toggle_user(request:Request,db=Depends(getdb)):
     add_audit(db,u.username,'Kích hoạt tài khoản' if item.active else 'Khóa tài khoản',item.username)
     db.commit()
     return {'ok':True,'active':item.active}
+
+# Register additive V3 tables and routes before startup.
+from . import v3_routes

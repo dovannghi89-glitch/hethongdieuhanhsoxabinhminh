@@ -1,7 +1,7 @@
 let catalog=[],status='draft',agency='',loaded={},rows=[];
 const $=s=>document.querySelector(s);
 async function init(){await identify();$('#adminLink').hidden=SESSION.role!=='admin';$('#year').innerHTML=years(new Date().getFullYear());$('#week').innerHTML=weeks();$('#week').value=String(Math.min(52,Math.max(1,Math.ceil((Date.now()-new Date(new Date().getFullYear(),0,1).getTime())/(7*864e5)))));
- if(SESSION.role==='admin'){agency=(new URLSearchParams(location.search).get('agency')||'ADMIN');$('#agencyField').hidden=false;}else{agency=SESSION.agency;$('#agencyField').hidden=true;}
+ if(SESSION.role==='admin'){agency=(new URLSearchParams(location.search).get('agency')||'VPDU');$('#agencyField').hidden=false;}else{agency=SESSION.agency;$('#agencyField').hidden=true;}
  const q=new URLSearchParams(location.search);if(q.has('year'))$('#year').value=q.get('year');if(q.has('week'))$('#week').value=q.get('week');await loadCatalog();await loadWeek();}
 async function loadCatalog(){let r=await req('/api/catalog?agency='+encodeURIComponent(agency));catalog=r.metrics;$('#unitName').textContent='Đầu mối: '+(r.agencies.find(x=>x.code===agency)?.name||agency)+' • '+catalog.length+' dòng dữ liệu được phân công.';
  if(SESSION.role==='admin'){$('#agency').innerHTML=r.agencies.map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('');$('#agency').value=agency;}renderRows();}

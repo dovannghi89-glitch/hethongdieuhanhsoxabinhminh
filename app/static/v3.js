@@ -1,0 +1,13 @@
+(async()=>{
+ await identify();const $=id=>document.getElementById(id),data=await req('/api/v3/catalog');const a=SESSION.role==='admin';
+ $('year').innerHTML=years(Math.min(2030,Math.max(2025,new Date().getFullYear())));$('week').innerHTML=weeks();$('week').value='52';
+ for(const m of data.metrics.filter(x=>x.status!=='DE_XUAT'))$('metric').add(new Option(m.code+' – '+m.name,m.code));
+ for(const [code,name] of Object.entries(data.agencies))$('agency').add(new Option(name,code));
+ $('goalForm').hidden=!a;$('taskForm').hidden=!a;$('updateForm').hidden=SESSION.role==='viewer';
+ if(a)for(const [v,n] of [['confirm','Xác nhận hoàn thành'],['extend','Gia hạn'],['pause','Tạm dừng'],['resume','Tiếp tục']])$('action').add(new Option(n,v));
+ function table(id,headers,rows){$(id).innerHTML='<table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
+ async function goals(){const d=await req('/api/v3/goals?year='+$('year').value+'&week='+$('week').value);table('goals',['Nghị quyết','Chỉ tiêu','Kế hoạch','Thực hiện','Trạng thái','Tuần cập nhật'],d.rows.map(x=>[x.resolution,x.name,x.target+' '+x.unit,x.actual??'—',x.status,x.last_week??'—']));}
+ async function tasks(){const d=await req('/api/v3/tasks?start='+$('start').value+'&end='+$('end').value);const names={new:'Chưa thực hiện',doing:'Đang thực hiện',pending:'Chờ xác nhận',done:'Hoàn thành',paused:'Tạm dừng'};table('tasks',['Mã','Nội dung','Cơ quan','Hạn','Tiến độ','Trạng thái','Lịch sử cập nhật'],d.rows.map(x=>[x.code,x.title,data.agencies[x.agency],x.due,x.progress+'%',names[x.status]+(x.overdue?' – QUÁ HẠN':''),x.history.map(h=>{let p=JSON.parse(h.payload);return h.at.slice(0,10)+' '+h.actor+': '+(p.note||p.action)}).join(' | ')]));$('taskSelect').replaceChildren(...d.rows.filter(x=>x.status!=='done').map(x=>new Option(x.code+' – '+x.title,x.code)));}
+ function bind(id,fn){$(id).onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{await fn(Object.fromEntries(new FormData(e.target)));}catch(ex){msg(ex.message,true)}finally{btn.disabled=false}};}
+ bind('goalFilter',goals);bind('taskFilter',tasks);bind('goalForm',async p=>{await req('/api/v3/goals','POST',{...p,year:Number($('year').value)});await goals();msg('Đã lưu chỉ tiêu')});bind('taskForm',async p=>{await req('/api/v3/tasks','POST',p);await tasks();msg('Đã giao nhiệm vụ')});bind('updateForm',async p=>{await req('/api/v3/tasks/'+encodeURIComponent(p.code)+'/update','POST',{...p,progress:Number(p.progress)});await tasks();msg('Đã cập nhật nhiệm vụ')});await goals();await tasks();
+})().catch(e=>msg(e.message,true));

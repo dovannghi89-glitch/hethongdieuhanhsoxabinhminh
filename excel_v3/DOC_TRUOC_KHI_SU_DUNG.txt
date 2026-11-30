@@ -1,0 +1,6 @@
+BỘ BIỂU V3.0 DỰ THẢO – KHÔNG NẠP VÀO HỆ THỐNG V2.1.
+Mở DOC_BAO_CAO_RAO_SOAT.md để xem phạm vi, quyết định và nội dung chưa hoàn thành.
+Mở DANH_MUC_CHI_TIEU_GOC_BINH_MINH_2025_2030.xlsx để rà soát mã và nguồn.
+Thư mục 17_BIEU_CO_QUAN chứa 17 biểu mới, nhập liệu tại sheet NHAP_LIEU_52_TUAN.
+Không gửi biểu cho cơ quan báo cáo chính thức trước khi xác nhận nghiệp vụ và kiểm thử tích hợp.
+Không chuyển năm báo cáo trong file đã có số liệu; tạo bản sao sạch cho năm mới.

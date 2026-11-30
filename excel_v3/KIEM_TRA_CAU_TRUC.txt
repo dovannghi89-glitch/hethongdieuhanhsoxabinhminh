@@ -1,0 +1,19 @@
+BXDD: 81 mã; 52 tuần; 1539 công thức; ĐẠT kiểm tra cấu trúc.
+CONGAN: 20 mã; 52 tuần; 380 công thức; ĐẠT kiểm tra cấu trúc.
+HCC: 26 mã; 52 tuần; 494 công thức; ĐẠT kiểm tra cấu trúc.
+HDND: 16 mã; 52 tuần; 304 công thức; ĐẠT kiểm tra cấu trúc.
+KINHTE: 50 mã; 52 tuần; 950 công thức; ĐẠT kiểm tra cấu trúc.
+MN_BINHMINH: 22 mã; 52 tuần; 418 công thức; ĐẠT kiểm tra cấu trúc.
+MTTQ: 62 mã; 52 tuần; 1178 công thức; ĐẠT kiểm tra cấu trúc.
+QUANSU: 15 mã; 52 tuần; 285 công thức; ĐẠT kiểm tra cấu trúc.
+TH_THCS_ANKHUONG: 29 mã; 52 tuần; 551 công thức; ĐẠT kiểm tra cấu trúc.
+TH_THCS_BINHMINH: 29 mã; 52 tuần; 551 công thức; ĐẠT kiểm tra cấu trúc.
+TTCUDVC: 16 mã; 52 tuần; 304 công thức; ĐẠT kiểm tra cấu trúc.
+TYT_BINHMINH: 24 mã; 52 tuần; 456 công thức; ĐẠT kiểm tra cấu trúc.
+UBKT: 21 mã; 52 tuần; 399 công thức; ĐẠT kiểm tra cấu trúc.
+UBND: 12 mã; 52 tuần; 228 công thức; ĐẠT kiểm tra cấu trúc.
+VHXH: 45 mã; 52 tuần; 855 công thức; ĐẠT kiểm tra cấu trúc.
+VPDU: 31 mã; 52 tuần; 589 công thức; ĐẠT kiểm tra cấu trúc.
+VPUB: 104 mã; 52 tuần; 1976 công thức; ĐẠT kiểm tra cấu trúc.
+
+17/17 biểu đạt kiểm tra cấu trúc sau thay công thức; 603 mã nhập, 8 mã đối chiếu không nhập. 77 mã DAN: thuộc VPUB. Kiểm thử công thức mẫu MTTQ: 2+3=5, giá trị 0 không mất; tuần 5 cập nhật 8; chưa kiểm thử đầy đủ Excel Windows, API, SQLite/PostgreSQL, phân quyền hoặc chuyển dữ liệu.
