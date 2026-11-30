@@ -8,6 +8,7 @@
     {id:'social', name:'VĂN HÓA – XÃ HỘI VÀ DÂN CƯ', page:'van_hoa', icon:'♥'},
     {id:'security', name:'QUỐC PHÒNG – AN NINH', page:'quoc_phong', icon:'◈'},
     {id:'weekly', name:'TIẾN ĐỘ BÁO CÁO 52 TUẦN', page:'weekly', icon:'▦'},
+    {id:'calendar',name:'LỊCH CÔNG TÁC HÔM NAY',page:'calendar',icon:'▣'},
     {id:'alerts', name:'CẢNH BÁO VÀ NỘI DUNG CẦN QUAN TÂM', page:'alerts', icon:'!'}
   ];
   const DEFAULT = {enabled:true, interval:30, loop:true, showClock:true, showPeriod:true, slides:SLIDES.map(s=>s.id)};
@@ -27,12 +28,27 @@
 
   const originalNav = nav;
   nav = function(id){
-    if(id==='alerts'){
+    if(id==='calendar'){
+      originalNav('overview');page='calendar';renderCalendarSlide();
+    } else if(id==='alerts'){
       originalNav('overview');
       page='alerts';
       renderAlertSlide();
     } else originalNav(id);
   };
+  let calendarGeneration=0;
+  async function renderCalendarSlide(){
+    const gen=++calendarGeneration,screen=byId('screen');
+    screen.innerHTML='<section class="panel"><h3>LỊCH CÔNG TÁC HÔM NAY</h3><p>Đang tải lịch đã công bố...</p></section>';
+    const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
+    try{
+      const r=await fetch('/api/v3/calendar?start='+day+'&end='+day+'&tv=true',{cache:'no-store'});
+      if(!r.ok)throw Error('Không tải được lịch');
+      const d=await r.json();if(page!=='calendar'||gen!==calendarGeneration)return;
+      const blocks=[['BUỔI SÁNG',d.rows.filter(e=>e.start<'12:00')],['BUỔI CHIỀU / TỐI',d.rows.filter(e=>e.start>='12:00')]];
+      screen.innerHTML='<h2 style="text-align:center">LỊCH CÔNG TÁC · '+$esc(day.split('-').reverse().join('/'))+'</h2>'+blocks.map(([label,rows])=>'<section class="panel"><h3>'+$esc(label)+'</h3>'+(rows.length?rows.map(e=>'<div style="padding:12px;border-left:5px solid #e0aa44;margin:8px 0"><strong style="font-size:clamp(22px,3vw,48px);color:#e0aa44">'+$esc(e.start)+' – '+$esc(e.end)+'</strong><h2>'+$esc(e.title)+'</h2><p>Chủ trì: '+$esc(e.host)+' · Địa điểm: '+$esc(e.place)+'</p></div>').join(''):'<p>Chưa bố trí lịch</p>')+'</section>').join('');
+    }catch(e){if(page==='calendar'&&gen===calendarGeneration)screen.innerHTML='<section class="panel"><p>Không tải được lịch công tác. Kiểm tra kết nối.</p></section>';}
+  }
   function renderAlertSlide(){
     const rows=list().filter(x=>x && (x.status==='red'||x.status==='yellow'));
     const pending=rows.filter(x=>x.status==='red');
@@ -99,7 +115,7 @@
     byId('presentPeriod').hidden=!config.showPeriod;
     const week=live?.weekly?.week;
     const date=live?.date;
-    byId('presentPeriod').textContent=`Năm ${selectedYear} · ${window.bmPeriods?.label?.()||'Lũy kế năm'}${week?' · Tuần '+String(week).padStart(2,'0'):''}${date?' · Chốt '+String(date).split('-').reverse().join('/'): ' · Chưa có kỳ báo cáo đã duyệt'}`;
+    byId('presentPeriod').textContent=page==='calendar'?'Lịch công tác theo ngày thực tế':`Năm ${selectedYear} · ${window.bmPeriods?.label?.()||'Lũy kế năm'}${week?' · Tuần '+String(week).padStart(2,'0'):''}${date?' · Chốt '+String(date).split('-').reverse().join('/'): ' · Chưa có kỳ báo cáo đã duyệt'}`;
     byId('presentDots').innerHTML=config.slides.map((key,i)=>`<button type="button" data-slide="${i}" class="${i===currentIndex?'chosen':''}" title="${$esc(titleFor(key))}" aria-label="Màn hình ${i+1}: ${$esc(titleFor(key))}"></button>`).join('');
     byId('presentDots').querySelectorAll('button').forEach(el=>el.onclick=()=>go(Number(el.dataset.slide)));
     byId('screen').scrollTop=0;
@@ -142,7 +158,7 @@
       }
       // This label always reflects the most recently approved snapshot; no fabricated week values.
       const w=live?.weekly?.week, day=live?.date;
-      byId('presentPeriod').textContent=`Năm ${selectedYear} · ${window.bmPeriods?.label?.()||'Lũy kế năm'}${w?' · Tuần '+String(w).padStart(2,'0'):''}${day?' · Chốt '+String(day).split('-').reverse().join('/'): ' · Chưa có kỳ báo cáo đã duyệt'}`;
+      byId('presentPeriod').textContent=page==='calendar'?'Lịch công tác theo ngày thực tế':`Năm ${selectedYear} · ${window.bmPeriods?.label?.()||'Lũy kế năm'}${w?' · Tuần '+String(w).padStart(2,'0'):''}${day?' · Chốt '+String(day).split('-').reverse().join('/'): ' · Chưa có kỳ báo cáo đã duyệt'}`;
     }
   }
 
