@@ -1449,3 +1449,5 @@ async def toggle_user(request:Request,db=Depends(getdb)):
 
 # Register additive V3 tables and routes before startup.
 from . import v3_routes
+
+from . import excel_export_routes
