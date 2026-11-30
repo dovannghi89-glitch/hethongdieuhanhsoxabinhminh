@@ -17,5 +17,11 @@
     "appearance_settings"
   ],
   "agency_excel_count": 14,
-  "validation": "pytest 3 passed, test_system PASS, syntax checked"
+  "validation": "pytest 3 passed, test_system PASS, syntax checked",
+  "v3_release": "3.0-RC1",
+  "release_status": "candidate_not_approved",
+  "v3_agency_templates": 17,
+  "v3_excel_draft_files": 21,
+  "runtime_codes": 620,
+  "editable_codes": 603
 }
