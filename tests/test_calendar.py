@@ -46,5 +46,19 @@ def run():
         assert ws.max_row==2 and ws['C2'].value=='Lịch đã đổi' and ws['I2'].data_type=='s'
         res=client.get('/api/v3/calendar-export'+q+'&fmt=docx');assert res.status_code==200,res.text
         assert len(Document(io.BytesIO(res.content)).tables[1].rows)==2
+    from app.main import validate_presentation_config,PRESENTATION_DEFAULT
+    assert 'calendar' in validate_presentation_config(PRESENTATION_DEFAULT)['slides']
+    eid=event['id'];base=url+'/'+str(eid)+'/attachments'
+    raw=b'%PDF-1.4\nSynthetic test file\n'
+    assert e.post(base,files={'file':('test.pdf',raw)},headers=eh).status_code==403
+    res=c.post(base,files={'file':('test.pdf',raw)},headers=h);assert res.status_code==200,res.text
+    aid=res.json()['id'];assert v.get(base+'/'+str(aid)).content==raw
+    assert c.post(base,files={'file':('bad.pdf',b'not pdf')},headers=h).status_code==422
+    assert c.put(url+'/'+str(eid),json={**p,'version':2,'visibility':'internal'},headers=h).status_code==200
+    assert v.get(base).status_code==404
+    assert v.get(base+'/'+str(aid)).status_code==404
+    assert all(x['event_id']!=eid for x in v.get('/api/v3/calendar-notices').json()['items'])
+    assert c.delete(base+'/'+str(aid),headers=h).status_code==200
+    print('PASS attachments permissions, notice isolation and TV config')
     print('PASS calendar auth, proposals, overlap, optimistic lock, history, internal isolation, TV, XLSX and DOCX')
 if __name__=='__main__':run()
