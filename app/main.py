@@ -1453,3 +1453,5 @@ from . import v3_routes
 from . import excel_export_routes
 
 from . import calendar_routes
+
+from . import calendar_extra
