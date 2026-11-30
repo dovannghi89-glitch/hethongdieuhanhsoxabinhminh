@@ -86,6 +86,20 @@ for code,agency,group,name,unit,typ in PROPOSALS['indicators']:
         'source_note':'Cần xác nhận theo chức năng, nhiệm vụ và chế độ báo cáo của đơn vị.'
     }
 
+# V3: catalogue supplied with the draft workbooks. Preserve original derived codes.
+V3_ROWS=json.loads((HERE/'data/catalog_v3.json').read_text(encoding='utf8'))
+LEGACY_PARTY_CODES=set()
+for code,group,name,unit,kind,old,agency,status,note,source in V3_ROWS:
+    if old and old!=agency and not code.startswith('DAN:'):
+        LEGACY_PARTY_CODES.add(code)
+        continue  # historical school/health comparison, not editable
+    if code in METRICS:
+        METRICS[code]['agency_code']=agency
+    else:
+        METRICS[code]={'id':code,'name':name,'unit':unit,'rule':kind,'agency_code':agency,
+                       'category':'specialized','group':group,'status':'DE_XUAT','source_note':note}
+DERIVED_CODES.update(LEGACY_PARTY_CODES)
+
 def metric_group(metric):
     if metric.get('group'):return metric['group']
     return {'indicator':'Chỉ tiêu cơ bản','general':'Thông tin chung',
