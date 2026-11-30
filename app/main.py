@@ -1451,3 +1451,5 @@ async def toggle_user(request:Request,db=Depends(getdb)):
 from . import v3_routes
 
 from . import excel_export_routes
+
+from . import calendar_routes
