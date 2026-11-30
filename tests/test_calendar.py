@@ -45,7 +45,15 @@ def run():
         ws=load_workbook(io.BytesIO(res.content)).active
         assert ws.max_row==2 and ws['C2'].value=='Lịch đã đổi' and ws['I2'].data_type=='s'
         res=client.get('/api/v3/calendar-export'+q+'&fmt=docx');assert res.status_code==200,res.text
-        assert len(Document(io.BytesIO(res.content)).tables[1].rows)==2
+        table=Document(io.BytesIO(res.content)).tables[1]
+        assert len(table.rows)==15
+        assert '30/11/2026' in table.cell(1,0).text
+        assert '06/12/2026' in table.cell(14,0).text
+        assert table.cell(4,3).text=='Lịch đã đổi'
+        assert sum(row.cells[3].text=='Làm việc tại cơ quan' for row in table.rows)==13
+    res=c.get('/api/v3/calendar-export?start=2026-12-01&end=2026-12-31&fmt=docx')
+    assert res.status_code==200
+    assert len(Document(io.BytesIO(res.content)).tables[1].rows)==63
     from app.main import validate_presentation_config,PRESENTATION_DEFAULT
     assert 'calendar' in validate_presentation_config(PRESENTATION_DEFAULT)['slides']
     eid=event['id'];base=url+'/'+str(eid)+'/attachments'
