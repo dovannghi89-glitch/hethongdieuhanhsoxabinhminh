@@ -23,3 +23,17 @@ body.tv .calempty{color:#b9cde0}
 @media(max-width:900px){.calmonth{display:block}.calmonth .calday{display:grid;grid-template-columns:100px minmax(0,1fr);margin:10px 0}.calmonth .calmeta{display:block}.calmonth .calevent h3{font-size:21px}.calmonth .caltime{font-size:23px}}
 @media(max-width:680px){.calday,.calmonth .calday{grid-template-columns:72px minmax(0,1fr);gap:8px;padding:12px 0}.caldate{font-size:13px;padding:6px 0}.caldate strong{font-size:24px}.calevent{padding:12px}.calevent h3{font-size:20px}.caltime{font-size:22px}.calmeta{font-size:16px}.calcount strong{font-size:28px}.calcount span{font-size:13px}}
 @media print{.calevent{background:white!important;color:black!important;box-shadow:none}.caltime{color:black!important;font-size:15pt}.calevent h3{font-size:14pt}.calmeta{font-size:11pt;color:black!important}.caldate,.caldate span,.calempty{background:white!important;color:black!important}}
+
+/* Fix contrast against the original dark-blue dashboard shell. */
+body:not(.tv) .calday .caldate{background:transparent;color:#f1f5ff}
+body:not(.tv) .calday .caldate strong{color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.22)}
+body:not(.tv) .calday .caldate span{color:#c7d9ed;font-weight:600}
+body:not(.tv) .calempty{color:#c7d9ed}
+.calday{border-bottom-color:rgba(194,218,240,.18);padding:14px 0}
+.calevent{padding:14px 20px;box-shadow:0 4px 14px rgba(0,0,0,.09)}
+.calevent .calmeta{margin:3px 0}
+.calevent .calactions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;margin:7px 5px 0 0;vertical-align:middle}
+.calevent .calactions .btn{font-size:13px;min-height:34px;padding:7px 12px;margin:0;line-height:1.35}
+body:not(.tv) .calmonth .calday .caldate,body:not(.tv) .calmonth .calday .caldate strong,body:not(.tv) .calmonth .calday .caldate span{color:#f1f5ff}
+@media(max-width:680px){.calevent{padding:12px}.calevent .calactions .btn{font-size:12px;padding:6px 8px}}
+@media print{body:not(.tv) .calday .caldate,body:not(.tv) .calday .caldate strong,body:not(.tv) .calday .caldate span,body:not(.tv) .calempty{color:#111!important;text-shadow:none}.calevent{box-shadow:none}.calevent .calactions{display:none!important}}
