@@ -55,7 +55,7 @@ def parse(raw,asof):
         if [c.value for c in next(ws.iter_rows(min_row=4,max_row=4,max_col=12))]!=HEAD:raise ValueError('Sai mẫu Excel')
         result={}
         aliases={v.casefold():k for k,v in AGENCIES.items()}
-        aliases.update({'ủy ban mttq việt nam xã':'MTTQ','ubnd xã':'UBND','ủy ban kiểm tra đảng ủy xã':'UBKT'})
+        aliases.update({'ủy ban mttq việt nam xã':'MTTQ','ubnd xã':'UBND','ủy ban kiểm tra đảng ủy xã':'UBKT','ủy ban kiểm tra':'UBKT'})
         for i,row in enumerate(ws.iter_rows(min_row=5,max_col=12),5):
             vals=[c.value for c in row]
             if all(v is None or v=='' for v in vals):continue
@@ -65,6 +65,7 @@ def parse(raw,asof):
                 for k in ('source_date','assigned','due','extended','completed'):p[k]=dateval(vals[KEYS.index(k)])
                 p['agency']=aliases.get(p['agency'].casefold(),p['agency'].upper())
                 if not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}',p['code']):raise ValueError('Mã nhiệm vụ không hợp lệ')
+                p['code']=p['code'].upper()
                 if p['code'] in result:raise ValueError('Trùng mã nhiệm vụ')
                 if not p['title'] or p['agency'] not in AGENCIES or not p['assigned'] or not p['due']:raise ValueError('Thiếu nội dung, cơ quan, ngày giao hoặc hạn')
                 if any(len(v)>4000 for v in p.values()):raise ValueError('Nội dung quá dài')
@@ -98,7 +99,7 @@ def report(rows,start,end):
         rr=[p for p in rows if p['agency']==code]
         if not rr:continue
         counts={s:sum(p['status']==s for p in rr) for s in ('Trong hạn','Sắp đến hạn','Đến hạn','Quá hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Hủy','Tạm dừng')}
-        summary.append(dict(agency=name,total=len(rr),new=sum(start<=p['assigned']<=end for p in rr),finished_period=sum(bool(p['completed']) and start<=p['completed']<=end for p in rr),**counts))
+        summary.append(dict(agency=name,total=len(rr),carry=sum(p['assigned']<start and (not p['completed'] or p['completed']>=start) and p['progress'] not in ('Hủy','Tạm dừng') for p in rr),new=sum(start<=p['assigned']<=end for p in rr),finished_period=sum(bool(p['completed']) and start<=p['completed']<=end for p in rr),**counts))
     return {'rows':rows,'summary':summary,'start':start,'end':end}
 @app.get('/theo-doi-nhiem-vu')
 def page(request:Request,db=Depends(getdb)):
@@ -160,6 +161,15 @@ def export(request:Request,start:str,end:str,fmt:str='xlsx',snapshot:bool=False,
             s.append(r)
             for c in s[s.max_row]:c.data_type='s'
         s.freeze_panes='D2';s.auto_filter.ref=s.dimensions
+        from openpyxl.styles import Font, PatternFill, Alignment
+        for c in s[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='991E2B')
+        for col,width in zip('ABCDEFGHIJ',(20,32,65,16,16,16,16,24,28,50)):s.column_dimensions[col].width=width
+        for row in s.iter_rows():
+            for c in row:c.alignment=Alignment(vertical='top',wrap_text=True)
+        t=w.create_sheet('TONG_HOP');fields=['agency','carry','new','total','finished_period','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Trong hạn','Sắp đến hạn','Đến hạn','Quá hạn','Hủy','Tạm dừng'];t.append(['Cơ quan','Chuyển tiếp','Giao mới','Lũy kế giao','Hoàn thành trong kỳ']+fields[5:])
+        for p in data['summary']:t.append([p[k] for k in fields])
+        t.freeze_panes='B2';t.column_dimensions['A'].width=40
+        for c in t[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='991E2B')
         w.save(out);mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     elif fmt=='docx':
         d=Document();d.add_heading('BÁO CÁO THEO DÕI NHIỆM VỤ',0);d.add_paragraph(start+' – '+end+(' (Đã chốt)' if data['snapshot'] else ' (Tính từ dữ liệu hiện tại)'))
