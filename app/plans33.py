@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 from fastapi import Request, Depends, HTTPException
 from sqlalchemy import Column, Integer, String, DateTime, select
 from sqlalchemy.exc import IntegrityError
-from .main import app, Base, Target, auth, getdb, verify_csrf, managed_agency, add_audit
+from .main import app, Base, Target, Entry, Report, auth, getdb, verify_csrf, managed_agency, add_audit
 from .core import METRICS, DERIVED_CODES, YEARS, AGENCY_NAME
-from .plans33_rules import plan_value, number
+from .plans33_rules import plan_value, number, progress
 
 class PlanRevision33(Base):
     __tablename__='v33_plan_history'
@@ -54,13 +54,42 @@ def apply_target(db,u,year,code,raw,expected):
     add_audit(db,u.username,'V3.3 cập nhật kế hoạch',f'{year} {code}')
     return True
 
+def annual_actual(records, rule):
+    # Stored PHÁT SINH records are weekly deltas. Never sum snapshots.
+    values=[(w,number(v)) for w,v in sorted(records) if v is not None and str(v).strip()]
+    if not values:return None,None
+    if any(v is None for _,v in values):raise ValueError('Số liệu không hợp lệ')
+    return (sum(v for _,v in values) if rule=='PHÁT SINH' else values[-1][1]),values[-1][0]
+
 @app.get('/api/v33/plans')
-def plans(request:Request,year:int,agency:str='',db=Depends(getdb)):
+def plans(request:Request,year:int,agency:str='',week:int=52,db=Depends(getdb)):
     u=auth(request,db);year_check(year);a=scope(u,agency)
+    if not 1<=week<=52:raise HTTPException(422,'Tuần không hợp lệ')
     targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
-    return dict(year=year,rows=[dict(code=code,name=m['name'],unit=m.get('unit',''),
-        agency=m['agency_code'],target=targets.get(code),direction=m.get('mode'))
-        for code,m in METRICS.items() if eligible(code,m) and (not a or m['agency_code']==a)])
+    approved=set(db.execute(select(Report.agency,Report.week).where(Report.year==year,Report.week<=week,Report.status=='approved')).all())
+    records={}
+    for e in db.scalars(select(Entry).where(Entry.year==year,Entry.week<=week)).all():
+        m=METRICS.get(e.code)
+        if eligible(e.code,m) and m['agency_code']==e.agency and (not a or a==e.agency) and (e.agency,e.week) in approved:
+            records.setdefault(e.code,[]).append((e.week,e.value))
+    rows=[]
+    for code,m in METRICS.items():
+        if not eligible(code,m) or (a and m['agency_code']!=a):continue
+        direction=m.get('mode')
+        target=targets.get(code)
+        actual=last=None
+        result=dict(status='unclassified',percent=None,remaining=None)
+        try:
+            actual,last=annual_actual(records.get(code,[]),m['rule'])
+            if target is None:result['status']='no_plan'
+            elif actual is None:result['status']='missing'
+            elif direction in ('higher','lower'):result=progress(actual,target,direction)
+        except (ValueError,TypeError):
+            result=dict(status='invalid',percent=None,remaining=None)
+        rows.append(dict(code=code,name=m['name'],unit=m.get('unit',''),agency=m['agency_code'],
+            target=target,direction=direction,actual=str(actual) if actual is not None else None,
+            last_week=last,approved_weeks=sum(1 for w in range(1,week+1) if (m['agency_code'],w) in approved),**result))
+    return dict(year=year,week=week,rows=rows)
 
 @app.post('/api/v33/plans')
 async def change_plan(request:Request,db=Depends(getdb)):
