@@ -63,7 +63,11 @@ def annual_actual(records, rule):
 
 @app.get('/api/v33/plans')
 def plans(request:Request,year:int,agency:str='',week:int=52,db=Depends(getdb)):
-    u=auth(request,db);year_check(year);a=scope(u,agency)
+    u=auth(request,db);year_check(year)
+    if u.role=='viewer':
+        if agency and agency not in AGENCY_NAME:raise HTTPException(422,'Sai cơ quan')
+        a=agency
+    else:a=scope(u,agency)
     if not 1<=week<=52:raise HTTPException(422,'Tuần không hợp lệ')
     targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
     approved=set(db.execute(select(Report.agency,Report.week).where(Report.year==year,Report.week<=week,Report.status=='approved')).all())
@@ -89,7 +93,7 @@ def plans(request:Request,year:int,agency:str='',week:int=52,db=Depends(getdb)):
         rows.append(dict(code=code,name=m['name'],unit=m.get('unit',''),agency=m['agency_code'],
             target=target,direction=direction,actual=str(actual) if actual is not None else None,
             last_week=last,approved_weeks=sum(1 for w in range(1,week+1) if (m['agency_code'],w) in approved),**result))
-    return dict(year=year,week=week,rows=rows)
+    return dict(year=year,week=week,rows=rows,can_edit=u.role in ('admin','editor'),agencies=[dict(code=k,name=v) for k,v in AGENCY_NAME.items() if u.role!='editor' or k==u.agency])
 
 @app.post('/api/v33/plans')
 async def change_plan(request:Request,db=Depends(getdb)):
