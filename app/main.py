@@ -701,9 +701,9 @@ def audit(request:Request,db=Depends(getdb)):
 def targets_page(request:Request,db=Depends(getdb)):
     u=current(request,db)
     if not u:return RedirectResponse('/dang-nhap',status_code=303)
-    if u.role!='admin':return RedirectResponse('/bang-dieu-hanh',status_code=303)
+    if u.role not in ('admin','editor'):return RedirectResponse('/bang-dieu-hanh',status_code=303)
     if u.must_change:return RedirectResponse('/tai-khoan',status_code=303)
-    return FileResponse(ROOT/'static/targets.html')
+    return FileResponse(ROOT/'static/plans33.html')
 
 @app.get('/api/targets')
 def target_data(request:Request,year:int,db=Depends(getdb)):
@@ -714,27 +714,8 @@ def target_data(request:Request,year:int,db=Depends(getdb)):
 
 @app.post('/api/targets')
 async def save_targets(request:Request,db=Depends(getdb)):
-    verify_csrf(request);u=admin(request,db);p=await request.json();year=int(p.get('year',0))
-    if year not in YEARS:raise HTTPException(422)
-    inputs=p.get('values')
-    if not isinstance(inputs,dict) or len(inputs)>100:raise HTTPException(422,'Danh sách kế hoạch không hợp lệ')
-    for code,value in inputs.items():
-        if code not in METRICS or METRICS[code]['category']!='indicator':raise HTTPException(403,'Mã kế hoạch không hợp lệ')
-        v=str(value).strip()
-        if v:
-            try:
-                from decimal import Decimal
-                n=Decimal(v.replace(',','.'))
-                if not n.is_finite() or abs(n)>10**13:raise ValueError()
-                v=str(n)
-            except:raise HTTPException(422,f'{code}: chỉ tiêu kế hoạch phải là số')
-        old=db.scalar(select(Target).where(Target.year==year,Target.code==code))
-        if not v:
-            if old:db.delete(old)
-        elif old:old.value=v
-        else:db.add(Target(year=year,code=code,value=v))
-    add_audit(db,u.username,'Cập nhật kế hoạch',str(year))
-    db.commit();return {'ok':True}
+    verify_csrf(request);admin(request,db)
+    raise HTTPException(409,'Hãy cập nhật kế hoạch tại trang Chỉ tiêu kế hoạch năm V3.3 để lưu lịch sử.')
 
 @app.get('/nhap-excel')
 def import_page(request:Request,db=Depends(getdb)):
@@ -1009,6 +990,11 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     overwrites=[(a,w,c) for a,w,c,v in changes if (a,w,c) in old_map]
     existing_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
     target_changes=[(code,txt) for code,txt in targets if str(txt).strip() and existing_targets.get(code)!=str(txt).strip()]
+    for code,txt in target_changes:
+        m=METRICS.get(code)
+        if not plans33.eligible(code,m):raise HTTPException(422,f'{code}: chỉ tiêu không hỗ trợ kế hoạch')
+        try:plans33.plan_value(txt,m.get('unit',''))
+        except ValueError:raise HTTPException(422,f'{code}: kế hoạch không hợp lệ')
     action=str(form.get('action','preview'))
     state={'selected_weeks':selected_weeks,'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].note if (a,w,c) in old_map else None,
@@ -1034,11 +1020,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
             old.value=txt;old.modified_by=u.id;old.modified_at=datetime.now(timezone.utc)
         else:db.add(Entry(year=year,week=w,agency=agency,code=code,value=txt,note=new_note,modified_by=u.id))
     for code,txt in target_changes:
-        try:value=str(Decimal(str(txt)))
-        except:raise HTTPException(422,f'{code}: chỉ tiêu kế hoạch không hợp lệ')
-        t=db.scalar(select(Target).where(Target.year==year,Target.code==code))
-        if t:t.value=value
-        else:db.add(Target(year=year,code=code,value=value))
+        plans33.apply_target(db,u,year,code,txt,existing_targets.get(code))
     now=datetime.now(timezone.utc)
     # All periods with values in the confirmed import are made public by admin.
     for agency,w in groups:
@@ -1462,3 +1444,5 @@ from . import calendar_routes
 from . import calendar_extra
 
 from . import tasks32
+
+from . import plans33
