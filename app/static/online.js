@@ -32,6 +32,7 @@ nav=function(which){
    if(onlineUser?.role==='viewer'){menu.querySelector('[data-nav=upload]')?.remove();}
    let links=onlineUser?.role==='viewer'?'':`<a href="/nhap-excel" class="online-menu-item">⇧ NẠP EXCEL CỦA ĐƠN VỊ</a><a href="/nhap-lieu" class="online-menu-item">▦ NHẬP LIỆU 52 TUẦN</a><a href="/chi-tieu-ke-hoach" class="online-menu-item">◫ CHỈ TIÊU KẾ HOẠCH NĂM</a>`;
    if(onlineUser?.role==='admin')links+=`<a href="/quan-ly-du-lieu" class="online-menu-item">▤ QUẢN LÝ DỮ LIỆU</a><a href="/phe-duyet" class="online-menu-item">✓ DUYỆT SỐ LIỆU</a><a href="/nguoi-dung" class="online-menu-item">⚙ QUẢN LÝ TÀI KHOẢN</a><a href="/nhap-excel" class="online-menu-item">⇧ NẠP EXCEL 52 TUẦN</a><a href="/nhat-ky" class="online-menu-item">◷ NHẬT KÝ HỆ THỐNG</a>`;
+   if(onlineUser&&(onlineUser.role==='admin'||onlineUser.role==='viewer'||(onlineUser.role==='editor'&&onlineUser.agency==='BXDD')))links+=`<a href="/chi-tieu-to-chuc-dang" class="online-menu-item">◫ CHỈ TIÊU TỔ CHỨC ĐẢNG</a>`;
    links+=`<a href="/tien-do-bao-cao" class="online-menu-item">▤ TIẾN ĐỘ GỬI BÁO CÁO</a>`;
    links+=`<a href="/giao-duc-y-te" class="online-menu-item">✚ GIÁO DỤC – Y TẾ</a>`;
    links+=`<a href="/trinh-chieu" class="online-menu-item">▣ TRÌNH CHIẾU TIVI</a>`;
