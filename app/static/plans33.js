@@ -36,6 +36,7 @@
    const data=await req(url(year,agency,week));
    if(g!==generation)return;
    loadedRows=data.rows;
+   for(const fmt of ['xlsx','docx'])$('export-'+fmt).href='/api/v33/plans/export?year='+year+'&week='+week+'&agency='+encodeURIComponent(agency)+'&fmt='+fmt;
    for(const r of data.rows){
      const tr=tbody.insertRow();tr.dataset.search=(r.code+' '+r.name+' '+r.agency+' '+(names[r.agency]||'')).toLocaleLowerCase('vi');
      const name=td(tr,r.code+' – '+r.name+' ('+r.unit+')');
