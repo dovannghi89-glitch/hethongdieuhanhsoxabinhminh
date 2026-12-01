@@ -1455,3 +1455,5 @@ from . import excel_export_routes
 from . import calendar_routes
 
 from . import calendar_extra
+
+from . import tasks32
