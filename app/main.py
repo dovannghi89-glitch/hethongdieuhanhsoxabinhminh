@@ -105,7 +105,7 @@ class PresentationSetting(Base):
     config=Column(Text,nullable=False)
     updated_at=Column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc),nullable=False)
 
-PRESENTATION_SLIDES=('overview','party','economy','social','security','weekly','alerts')
+PRESENTATION_SLIDES=('overview','party','economy','social','security','weekly','alerts','calendar','tasks32')
 PRESENTATION_DEFAULT={
     'enabled':True,'interval':30,'loop':True,'showClock':True,
     'showPeriod':True,'slides':list(PRESENTATION_SLIDES)
@@ -130,7 +130,7 @@ def validate_presentation_config(payload):
     if type(n) is not int or n not in (15,30,45,60,90,120):
         raise ValueError('Thời gian phải là 15, 30, 45, 60, 90 hoặc 120 giây')
     slides=payload['slides']
-    if not isinstance(slides,list) or not 1<=len(slides)<=7 or len(set(str(x) for x in slides))!=len(slides) or not all(type(x) is str and x in PRESENTATION_SLIDES for x in slides):
+    if not isinstance(slides,list) or not 1<=len(slides)<=len(PRESENTATION_SLIDES) or len(set(str(x) for x in slides))!=len(slides) or not all(type(x) is str and x in PRESENTATION_SLIDES for x in slides):
         raise ValueError('Phải chọn ít nhất một màn hình và không lặp màn hình')
     return {key:payload[key] for key in wanted}
 
@@ -199,6 +199,11 @@ app=FastAPI(title='Hệ thống điều hành số Đảng ủy xã Bình Minh',
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=HOSTS)
 app.add_middleware(SessionMiddleware,secret_key=SESSION_KEY,session_cookie='binhminh_session',same_site='lax',https_only=PRODUCTION,max_age=12*3600)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
+
+@app.get('/favicon.ico',include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT/'static/co_dang.png',media_type='image/png',headers={'Cache-Control':'public, max-age=86400'})
+
 
 @app.middleware('http')
 async def response_security(request,call_next):
@@ -1449,3 +1454,11 @@ async def toggle_user(request:Request,db=Depends(getdb)):
 
 # Register additive V3 tables and routes before startup.
 from . import v3_routes
+
+from . import excel_export_routes
+
+from . import calendar_routes
+
+from . import calendar_extra
+
+from . import tasks32

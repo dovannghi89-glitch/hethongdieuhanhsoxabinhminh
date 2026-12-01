@@ -1,0 +1,68 @@
+.calhero{background:#9f242a;color:white;text-align:center;border-radius:12px;padding:18px;margin:14px 0}.calhero h1{color:#ffdf78;margin:0;font-size:clamp(20px,3vw,36px)}.calhero h2{margin:8px 0 0;font-size:clamp(16px,2vw,24px)}.caltools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.calcounts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}.calcount{padding:12px;border-radius:10px;background:#e8f0f7;color:#173651;text-align:center}.calcount strong{display:block;font-size:30px}.calday{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;margin:10px 0}.caldate{background:#e9eff6;color:#173651;border-radius:10px;padding:12px;text-align:center;font-weight:bold}.caldate strong{display:block;font-size:26px}.calevent{border-left:6px solid var(--accent,#2563eb);background:#f5f8fc;color:#173651;border-radius:8px;padding:12px;margin-bottom:8px;overflow-wrap:anywhere}.calevent h3{margin:5px 0;font-size:19px}.caltime{font-size:23px;color:var(--accent,#2563eb);font-weight:bold}.calmeta{font-size:14px;margin:4px 0}.calempty{padding:16px;color:#718096}.calmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.calmonth .calday{display:block;min-width:0;margin:0;border:1px solid #a6b6c8;border-radius:8px;padding:4px}.calmonth .caldate strong{font-size:18px}.calmonth .caldate{padding:5px}.calmonth .calevent{padding:6px}.calmonth .calevent h3{font-size:13px}.calmonth .caltime{font-size:14px}.calmonth .calmeta{display:none}.calmonth .calempty{padding:4px;font-size:12px}#editor textarea{width:100%;min-height:65px}body.tv .head,body.tv .caltools,body.tv #editor,body.tv .calcounts{display:none!important}body.tv{background:#10263c}body.tv .calevent{font-size:23px}body.tv .calevent h3{font-size:clamp(24px,3vw,48px)}body.tv .caltime{font-size:clamp(28px,4vw,60px)}body.tv .calmeta{font-size:clamp(18px,2vw,30px)}@media(max-width:680px){.calday{grid-template-columns:75px minmax(0,1fr)}.caldate{padding:5px}.calmonth{display:block}.calmonth .calday{margin:8px 0}}@media print{.head,.caltools,#editor,.calcounts,.calactions,#notice{display:none!important}.calevent{break-inside:avoid;color:black;background:white}.calhero{color:black;background:white}.calhero h1{color:black}.calday{break-inside:avoid}body{background:white!important;color:black!important}.calmonth{display:block}}
+/* Soft agenda: readable list, pastel category backgrounds, no blurred text. */
+body:not(.tv) .calhero h1{font-size:clamp(26px,3vw,42px)}
+.calhero h2{font-size:clamp(19px,2vw,28px)}
+.caltools input,.caltools select,.caltools button,.caltools a{font-size:16px;min-height:40px}
+.calcount{background:#e2efff}.calcount:nth-child(2){background:#dcfce7}.calcount:nth-child(3){background:#fff1d6}
+.calcount span{font-size:17px;font-weight:600}.calcount strong{font-size:36px}
+.calday{grid-template-columns:126px minmax(0,1fr);gap:18px;margin:0;padding:18px 0;border-bottom:1px solid rgba(120,140,160,.18)}
+.caldate{background:transparent;color:#20364c;text-align:left;padding:10px 8px;font-size:17px;font-weight:500}
+.caldate strong{font-size:32px;font-weight:750;line-height:1.2}
+.caldate span{display:block;color:#526479}
+.calevent{background:#f5f8fc;background:linear-gradient(120deg,color-mix(in srgb,var(--accent,#2563eb) 9%,white),#fff);padding:16px 20px;border-left:5px solid var(--accent,#2563eb);border-radius:10px;margin-bottom:10px;color:#172b41;line-height:1.5;box-shadow:0 2px 10px rgba(30,50,70,.055)}
+.calevent h3{font-size:24px;font-weight:750;line-height:1.35;margin:6px 0}
+.caltime{font-size:24px;font-weight:800;color:var(--accent,#2563eb)}
+.calmeta{font-size:17px;line-height:1.5;color:#394e64}
+.calempty{font-size:17px;color:#526479;padding:20px 0}
+.calactions .btn{font-size:14px;margin:4px 6px 0 0}
+#editor label{font-size:17px;font-weight:600}#editor input,#editor select,#editor textarea,#editor button{font-size:17px;line-height:1.45}
+.calmonth{gap:8px}.calmonth .calday{padding:5px}.calmonth .caldate{font-size:15px}.calmonth .caldate strong{font-size:22px}.calmonth .calevent{padding:8px}.calmonth .calevent h3{font-size:17px}.calmonth .caltime{font-size:17px}.calmonth .calempty{font-size:14px}
+body.tv .caldate,body.tv .caldate span{color:#e4edf8}body.tv .caldate{font-size:clamp(20px,2vw,30px)}body.tv .caldate strong{font-size:clamp(34px,3.5vw,56px)}
+body.tv .calevent h3{font-size:clamp(28px,3vw,52px)}body.tv .caltime{font-size:clamp(32px,4vw,64px)}body.tv .calmeta{font-size:clamp(21px,2vw,34px)}
+body.tv .calempty{color:#b9cde0}
+@media(max-width:900px){.calmonth{display:block}.calmonth .calday{display:grid;grid-template-columns:100px minmax(0,1fr);margin:10px 0}.calmonth .calmeta{display:block}.calmonth .calevent h3{font-size:21px}.calmonth .caltime{font-size:23px}}
+@media(max-width:680px){.calday,.calmonth .calday{grid-template-columns:72px minmax(0,1fr);gap:8px;padding:12px 0}.caldate{font-size:13px;padding:6px 0}.caldate strong{font-size:24px}.calevent{padding:12px}.calevent h3{font-size:20px}.caltime{font-size:22px}.calmeta{font-size:16px}.calcount strong{font-size:28px}.calcount span{font-size:13px}}
+@media print{.calevent{background:white!important;color:black!important;box-shadow:none}.caltime{color:black!important;font-size:15pt}.calevent h3{font-size:14pt}.calmeta{font-size:11pt;color:black!important}.caldate,.caldate span,.calempty{background:white!important;color:black!important}}
+
+/* Fix contrast against the original dark-blue dashboard shell. */
+body:not(.tv) .calday .caldate{background:transparent;color:#f1f5ff}
+body:not(.tv) .calday .caldate strong{color:#ffffff;text-shadow:0 1px 3px rgba(0,0,0,.22)}
+body:not(.tv) .calday .caldate span{color:#c7d9ed;font-weight:600}
+body:not(.tv) .calempty{color:#c7d9ed}
+.calday{border-bottom-color:rgba(194,218,240,.18);padding:14px 0}
+.calevent{padding:14px 20px;box-shadow:0 4px 14px rgba(0,0,0,.09)}
+.calevent .calmeta{margin:3px 0}
+.calevent .calactions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;margin:7px 5px 0 0;vertical-align:middle}
+.calevent .calactions .btn{font-size:13px;min-height:34px;padding:7px 12px;margin:0;line-height:1.35}
+body:not(.tv) .calmonth .calday .caldate,body:not(.tv) .calmonth .calday .caldate strong,body:not(.tv) .calmonth .calday .caldate span{color:#f1f5ff}
+@media(max-width:680px){.calevent{padding:12px}.calevent .calactions .btn{font-size:12px;padding:6px 8px}}
+@media print{body:not(.tv) .calday .caldate,body:not(.tv) .calday .caldate strong,body:not(.tv) .calday .caldate span,body:not(.tv) .calempty{color:#111!important;text-shadow:none}.calevent{box-shadow:none}.calevent .calactions{display:none!important}}
+
+/* Calendar-only light theme; preserve the separate TV mode and dashboard. */
+body:not(.tv){background:linear-gradient(125deg,#f3f6fa,#fbfcfe 65%,#edf3f8);color:#203348}
+body:not(.tv) .wrap{max-width:1400px}
+body:not(.tv) .brand h1{color:#9f242a}
+body:not(.tv) .brand small{color:#526579}
+body:not(.tv) .panel{background:rgba(255,255,255,.94);border:1px solid #e0e7ef;box-shadow:0 5px 20px #20334809;color:#203348}
+body:not(.tv) .panel h2{color:#203348}
+body:not(.tv) .calhero{background:linear-gradient(115deg,#fff4f3,#fffaf8);border:1px solid #eed9d9;color:#7f1d25;box-shadow:0 3px 15px #7f1d2508}
+body:not(.tv) .calhero h1{color:#9f242a}
+body:not(.tv) .calhero h2{color:#526579}
+body:not(.tv) .calday{border-bottom-color:#e5eaf0}
+body:not(.tv) .calday .caldate,body:not(.tv) .calday .caldate strong,body:not(.tv) .calmonth .calday .caldate strong{color:#203348;text-shadow:none}
+body:not(.tv) .calday .caldate span,body:not(.tv) .calmonth .calday .caldate span{color:#64748b}
+body:not(.tv) .calempty{color:#64748b}
+body:not(.tv) .calmonth .calday{border-color:#e0e7ef}
+body:not(.tv) .calevent{background:linear-gradient(120deg,#f5f8fc,#ffffff);background:linear-gradient(120deg,color-mix(in srgb,var(--accent,#2563eb) 10%,white),color-mix(in srgb,var(--accent,#2563eb) 3%,white));box-shadow:0 2px 8px #20334809}
+body:not(.tv) .tools a,body:not(.tv) .btn{background:#edf3fa;border:1px solid #d3e0ee;color:#244c72;box-shadow:none}
+body:not(.tv) .tools a:hover,body:not(.tv) .btn:hover{background:#dceaf8;color:#153c60}
+body:not(.tv) .btn.gold{background:#9f242a;color:white;border:1px solid #9f242a}
+body:not(.tv) .calactions .btn{background:#ffffffb8;border:1px solid #cbd9e8;color:#34516e}
+body:not(.tv) .caltools input,body:not(.tv) .caltools select,body:not(.tv) #editor input,body:not(.tv) #editor textarea,body:not(.tv) #editor select{background:white;color:#203348;border:1px solid #cbd5e1;border-radius:8px;padding:9px;max-width:100%}
+body:not(.tv) #editor label{color:#34465a}
+body:not(.tv) a{color:#22558c}
+body:not(.tv) .message{background:#e7f6ed;border-color:#a9d7ba;color:#166534}
+body:not(.tv) .message.error{background:#fff0f0;border-color:#edb9b9;color:#991b1b}
+body:not(.tv) dialog{background:white;color:#203348;border:1px solid #d6e0ea;border-radius:12px;max-width:90vw;max-height:85vh;overflow:auto;padding:20px}
+body:not(.tv) dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{body:not(.tv),body:not(.tv) .panel,body:not(.tv) .calhero,body:not(.tv) .calevent{background:white!important;color:black!important;box-shadow:none!important}body:not(.tv) .calhero h1,body:not(.tv) .calhero h2{color:black!important}}

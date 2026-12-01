@@ -1,0 +1,48 @@
+name: V3 Excel export checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt httpx httpx2
+      - run: python -m compileall -q app
+      - run: PYTHONPATH=. python tests/test_excel_export.py
+
+      - run: PYTHONPATH=. python tests/test_calendar.py
+      - run: node --check app/static/calendar.js
+
+      - run: node --check app/static/presentation.js && node --check app/static/online.js
+
+      - run: PYTHONPATH=. python tests/test_tasks32.py
+      - run: node --check app/static/tasks32.js
+
+  postgres-tasks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: v32test
+          POSTGRES_PASSWORD: ci_test_only
+          POSTGRES_DB: v32test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U v32test -d v32test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt httpx httpx2
+      - run: PYTHONPATH=. V32_TEST_POSTGRES=1 python tests/test_tasks32.py
