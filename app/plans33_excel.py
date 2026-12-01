@@ -1,5 +1,6 @@
 """V3.3 workbook compatibility helpers."""
 import re
+from .cumulative33 import MARKER, MARKER_HEADER, cumulative_values
 from fastapi import HTTPException
 
 PLAN_HEADER='Chỉ tiêu kế hoạch năm'
@@ -44,6 +45,19 @@ def make_workbook(path, agency, year, metrics, targets, entries, eligible):
     header.fill=PatternFill('solid',fgColor='FDE68A')
     header.alignment=Alignment(wrap_text=True,horizontal='center',vertical='center')
     ws.column_dimensions[get_column_letter(col)].width=23
+    marker_col=max(ws.max_column,col)+1
+    ws.cell(6,marker_col,MARKER)
+    ws.cell(7,marker_col,MARKER_HEADER)
+    ws.column_dimensions[get_column_letter(marker_col)].hidden=True
+    # Explicit mode marker is required to distinguish old weekly-delta files.
+    instructions=wb.create_sheet('HUONG_DAN_V33') if 'HUONG_DAN_V33' not in wb.sheetnames else wb['HUONG_DAN_V33']
+    instructions['A1']='HƯỚNG DẪN NHẬP LIỆU V3.3'
+    instructions['A2']='PHÁT SINH: nhập tổng lũy kế từ đầu năm đến tuần đang báo cáo.'
+    instructions['A3']='THỜI ĐIỂM / TRẠNG THÁI: nhập giá trị tại tuần báo cáo.'
+    instructions['A4']='Ô trống giữ nguyên dữ liệu. Không thay đổi mã hoặc dấu nhận diện biểu.'
+    instructions['A5']='Kế hoạch năm: nhập một lần và điều chỉnh khi cần.'
+    instructions['A6']='Nếu sửa lũy kế cũ ảnh hưởng các tuần sau, cần chọn đủ các tuần liên quan để kiểm tra lại.'
+    instructions.column_dimensions['A'].width=110
     def numeric(value):
         if value is None:return None
         try:
@@ -58,9 +72,10 @@ def make_workbook(path, agency, year, metrics, targets, entries, eligible):
         if not m or m.get('agency_code')!=agency:continue
         if code in seen:raise ValueError('Trùng mã chỉ tiêu trong biểu gốc')
         seen.add(code)
+        cumulative=cumulative_values(entries,code) if m.get('rule')=='PHÁT SINH' else None
         for week in range(1,53):
             cell=ws.cell(row,week+5)
-            val=entries.get((week,code))
+            val=cumulative.get(week) if cumulative is not None else entries.get((week,code))
             cell.value=(str(val) if val is not None and m.get('rule')=='TRẠNG THÁI' else numeric(val))
             if isinstance(cell.value,str):cell.data_type='s'
         cell=ws.cell(row,col)
