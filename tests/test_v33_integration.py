@@ -2,7 +2,8 @@
 import os,tempfile,re,io
 from datetime import date,timedelta
 D=tempfile.TemporaryDirectory()
-os.environ.update(APP_ENV='development',DATABASE_URL='sqlite:///'+D.name+'/test.sqlite3',SESSION_SECRET='synthetic-v33-'+('x'*70),ALLOWED_HOSTS='*',ADMIN_INITIAL_PASSWORD='')
+pg_test=os.environ.get('V33_TEST_POSTGRES')=='1'
+os.environ.update(APP_ENV='development',DATABASE_URL='postgresql+psycopg://v33test:ci_test_only@127.0.0.1:5432/v33test' if pg_test else 'sqlite:///'+D.name+'/test.sqlite3',SESSION_SECRET='synthetic-v33-'+('x'*70),ALLOWED_HOSTS='*',ADMIN_INITIAL_PASSWORD='')
 from fastapi.testclient import TestClient
 from app.main import app,Base,engine,SessionLocal,User,ph
 from app.reminders33 import today
