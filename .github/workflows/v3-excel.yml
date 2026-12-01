@@ -19,3 +19,6 @@ jobs:
       - run: node --check app/static/calendar.js
 
       - run: node --check app/static/presentation.js && node --check app/static/online.js
+
+      - run: PYTHONPATH=. python tests/test_tasks32.py
+      - run: node --check app/static/tasks32.js
