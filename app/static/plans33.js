@@ -4,10 +4,11 @@
  const vnYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()));
  y.innerHTML=years(Math.min(2030,Math.max(2025,vnYear)));
  w.innerHTML=weeks();w.value='52';
- const list=await req('/api/excel-agencies');
- if(SESSION.role==='admin')a.add(new Option('Tất cả cơ quan',''));
+ const list=await req('/api/v33/plans?year='+y.value+'&week=52');
+ if(SESSION.role!=='editor')a.add(new Option('Tất cả cơ quan',''));
  for(const unit of list.agencies)a.add(new Option(unit.name,unit.code));
- a.disabled=SESSION.role!=='admin';
+ a.disabled=SESSION.role==='editor';
+ document.querySelectorAll('.plan-write').forEach(el=>el.hidden=!list.can_edit);
  const names=Object.fromEntries(list.agencies.map(x=>[x.code,x.name]));
  const labels={no_plan:'Chưa có kế hoạch',missing:'Chưa có số liệu',met:'Đạt mục tiêu',exceeded:'Vượt kế hoạch',not_met:'Chưa đạt mục tiêu',unclassified:'Chưa xác định chiều đánh giá',invalid:'Cần kiểm tra số liệu'};
  let generation=0,busy=false,loadedRows=[];
@@ -40,6 +41,7 @@
      const name=td(tr,r.code+' – '+r.name+' ('+r.unit+')');
      if(!agency){const small=document.createElement('small');small.style.display='block';small.textContent=names[r.agency]||r.agency;name.append(small)}
      const cells={};for(const k of ['saved','actual','percent','remaining','status','last'])cells[k]=td(tr,'—');paint(r,cells);
+     if(!data.can_edit)continue;
      let expected=r.target;
      const input=document.createElement('input');input.value=r.target??'';input.inputMode='decimal';input.setAttribute('aria-label',r.name+' kế hoạch');tr.insertCell().append(input);
      const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Lưu';tr.insertCell().append(button);
@@ -55,7 +57,7 @@
          if(!row)throw Error('Không tìm thấy chỉ tiêu sau cập nhật');
          expected=row.target;input.value=expected??'';paint(row,cells);loadedRows=loadedRows.map(x=>x.code===row.code?row:x);summary();msg('Đã cập nhật: '+r.name);
        }catch(e){msg(e.message,true)}
-       finally{busy=false;button.disabled=false;input.disabled=false;y.disabled=false;a.disabled=SESSION.role!=='admin';w.disabled=false;$('load').disabled=false}
+       finally{busy=false;button.disabled=false;input.disabled=false;y.disabled=false;a.disabled=SESSION.role==='editor';w.disabled=false;$('load').disabled=false}
      };
    }
    summary();filter();
