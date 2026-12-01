@@ -29,7 +29,7 @@ def run():
     def dt(n):return (day+timedelta(days=n)).isoformat()
     def row(code,agency,due,done='',progress='Đang thực hiện'):
         return [code,'1-CV/TU',dt(-20),'Nhiệm vụ kiểm thử',agency,'',dt(-14),dt(due),'',progress,done,'']
-    rows=[row('NV01','Ủy ban Kiểm tra',3),row('NV02','UBND xã',0),row('NV03','Ban Xây dựng Đảng',-1),row('NV04','UBND xã',-2,dt(-3)),row('NV05','UBND xã',-2,dt(-1)),row('NV06','Ban Xây dựng Đảng',4)]
+    rows=[row('NV01','Ủy ban Kiểm tra',3),row('NV02','UBND xã',0),row('NV03','Ban Xây dựng Đảng',-1),row('NV04','UBND xã',-2,dt(-3)),row('NV05','UBND xã',-2,dt(-1)),row('NV06','Ban Xây dựng Đảng',4),row('NV07','UBND xã',-2,dt(-2))]
     url='/api/v32/tasks/import'
     def up(client,headers,raw,action='preview',token=''):
         return client.post(url,headers=headers,data={'action':action,'token':token},files={'file':('test.xlsx',raw)})
@@ -38,29 +38,32 @@ def run():
     assert up(v,vh,raw).status_code==403
     assert up(c,{},raw).status_code==403
     p=up(c,h,raw);assert p.status_code==200,p.text
-    assert p.json()['new']==6
+    assert p.json()['new']==7
     assert up(c,h,raw,'commit','bad').status_code==409
     assert up(c,h,raw,'commit',p.json()['token']).status_code==200
     q='?start='+dt(-6)+'&end='+dt(0)
     r=c.get('/api/v32/tasks'+q).json()
-    assert len(r['rows'])==6 and len(r['summary'])==3
-    assert {p['status'] for p in r['rows']}=={'Sắp đến hạn','Đến hạn','Quá hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Trong hạn'}
-    assert sum(p['carry'] for p in r['summary'])==6
+    assert len(r['rows'])==7 and len(r['summary'])==3
+    assert {p['status'] for p in r['rows']}=={'Sắp đến hạn','Đến hạn','Quá hạn','Hoàn thành trước hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Trong hạn'}
+    assert sum(p['carry'] for p in r['summary'])==7
+    ubnd=next(p for p in r['summary'] if p['agency']=='Ủy ban nhân dân xã')
+    assert ubnd['Hoàn thành trước hạn']==ubnd['Hoàn thành đúng hạn']==ubnd['Hoàn thành trễ hạn']==1
+    assert ubnd['on_time_rate']==66.67
     assert len(e.get('/api/v32/tasks'+q).json()['rows'])==2
-    p=up(c,h,raw);assert p.json()['unchanged']==6
+    p=up(c,h,raw);assert p.json()['unchanged']==7
     assert up(c,h,raw,'commit',p.json()['token']).status_code==200
     assert up(c,h,book([rows[0],rows[0]])).status_code==422
     assert up(c,h,book([row('NV07','Công an xã',1)])).status_code==422
     assert c.post('/api/v32/tasks/snapshot',headers=h,json={'end':today()}).status_code==200
     assert c.post('/api/v32/tasks/snapshot',headers=h,json={'end':today()}).status_code==409
     changed=rows[2].copy();changed[10]=dt(0)
-    raw=book([changed]);p=up(c,h,raw);assert p.json()['updated']==1 and p.json()['retained']==5
+    raw=book([changed]);p=up(c,h,raw);assert p.json()['updated']==1 and p.json()['retained']==6
     assert up(c,h,raw,'commit',p.json()['token']).status_code==200
-    assert len(c.get('/api/v32/tasks'+q).json()['rows'])==6
+    assert len(c.get('/api/v32/tasks'+q).json()['rows'])==7
     assert next(p for p in c.get('/api/v32/tasks'+q+'&snapshot=true').json()['rows'] if p['code']=='NV03')['status']=='Quá hạn'
     assert next(p for p in c.get('/api/v32/tasks'+q).json()['rows'] if p['code']=='NV03')['status']=='Hoàn thành trễ hạn'
     x=c.get('/api/v32/tasks/export'+q+'&fmt=xlsx');assert x.status_code==200
-    assert load_workbook(io.BytesIO(x.content)).active.max_row==7
+    assert load_workbook(io.BytesIO(x.content)).active.max_row==8
     x=c.get('/api/v32/tasks/export'+q+'&fmt=docx');assert x.status_code==200
     assert Document(io.BytesIO(x.content)).paragraphs
     print('PASS V3.2 upload, five agencies, permissions, six deadline states, carry, dedup, snapshots and exports')
