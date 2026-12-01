@@ -454,12 +454,21 @@ def catalog(request:Request,agency:str='',db=Depends(getdb)):
     return {'agency':agency,'agencies':[{'code':a,'name':b} for a,b,_ in AGENCIES] if u.role=='admin' else [{'code':u.agency,'name':AGENCY_NAME[u.agency]}], 'metrics':[{k:m.get(k) for k in ('id','name','unit','rule','category','group','status')} for m in METRICS.values() if m['agency_code']==agency and m['id'] not in DERIVED_CODES], 'years':YEARS}
 
 @app.get('/api/entries')
-def entries(request:Request,year:int,week:int,agency:str='',db=Depends(getdb)):
+def entries(request:Request,year:int,week:int,agency:str='',input_mode:str='legacy',db=Depends(getdb)):
     u=auth(request,db);checked_period(year,week)
     agency=managed_agency(u,agency or (u.agency if u.role!='admin' else 'VPDU'))
     rows=db.scalars(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==agency)).all()
     report=getreport(db,year,week,agency)
-    return {'status':report.status if report else 'draft','review_note':report.note if report else '', 'entries':{r.code:{'value':r.value,'note':r.note} for r in rows}}
+    values={r.code:{'value':r.value,'note':r.note} for r in rows}
+    if input_mode=='cumulative':
+        from .cumulative33 import cumulative_values
+        all_rows=db.scalars(select(Entry).where(Entry.year==year,Entry.agency==agency,Entry.week<=week)).all()
+        stored={(r.week,r.code):r.value for r in all_rows}
+        for code,item in values.items():
+            if METRICS.get(code,{}).get('rule')=='PHÁT SINH':
+                item['value']=str(cumulative_values(stored,code)[week])
+    elif input_mode!='legacy':raise HTTPException(422,'Chế độ nhập không hợp lệ')
+    return {'status':report.status if report else 'draft','review_note':report.note if report else '', 'entries':values}
 
 @app.post('/api/entries')
 async def save_entries(request:Request,db=Depends(getdb)):
@@ -472,6 +481,21 @@ async def save_entries(request:Request,db=Depends(getdb)):
     items=payload.get('entries')
     if not isinstance(items,list) or len(items)>240:raise HTTPException(422,'Danh sách số liệu không hợp lệ')
     if len({e.get('code') for e in items if isinstance(e,dict)})!=len(items):raise HTTPException(422,'Có mã chỉ tiêu trùng trong dữ liệu gửi')
+    mode=payload.get('input_mode','legacy')
+    if mode not in ('legacy','cumulative'):raise HTTPException(422,'Chế độ nhập không hợp lệ')
+    if mode=='cumulative':
+        from .cumulative33 import convert
+        stored={(e.week,e.code):e.value for e in db.scalars(select(Entry).where(Entry.year==year,Entry.agency==agency)).all()}
+        for item in items:
+            if not isinstance(item,dict):raise HTTPException(422,'Dữ liệu không hợp lệ')
+            code=str(item.get('code',''));m=METRICS.get(code)
+            if not m or m['agency_code']!=agency or code in DERIVED_CODES:raise HTTPException(403,'Mã chỉ tiêu không thuộc đơn vị')
+            raw=item.get('value')
+            if raw is None or not str(raw).strip():continue
+            if m['rule']=='PHÁT SINH':
+                try:
+                    item['value']=convert([(week,code,str(raw).strip().replace(',','.'))],stored,METRICS,[week])[0][2]
+                except (ValueError,ArithmeticError) as exc:raise HTTPException(422,str(exc))
     for item in items:
         if not isinstance(item,dict):raise HTTPException(422)
         code=str(item.get('code',''))
@@ -491,6 +515,7 @@ async def save_entries(request:Request,db=Depends(getdb)):
                     value=str(d)
                 except Exception:raise HTTPException(422,f'{code}: yêu cầu nhập số hợp lệ, không âm với dữ liệu đếm và tỷ lệ 0–100%')
         rec=db.scalar(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==agency,Entry.code==code))
+        if mode=='cumulative' and not value:continue
         before_value=rec.value if rec else None
         before_note=rec.note if rec else None
         after_value=value or None
@@ -500,7 +525,7 @@ async def save_entries(request:Request,db=Depends(getdb)):
                               'Chỉnh sửa trên trang nhập liệu 52 tuần',
                               before_value,before_note,after_value,after_note)
         if not value:
-            if rec:db.delete(rec)
+            if rec and mode=='legacy':db.delete(rec)
         elif rec:
             rec.value=value;rec.note=note;rec.modified_by=u.id;rec.modified_at=datetime.now(timezone.utc)
         else:
