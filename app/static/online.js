@@ -1,10 +1,31 @@
 /* Connect existing dashboard to approved data on the server without changing its visual design. */
 let onlineUser=null, onlineBusy=false;
 async function onlineGet(url){const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});if(r.status===401){location.href='/dang-nhap';throw new Error('Cần đăng nhập');}if(r.status===403){location.href='/tai-khoan';throw new Error('Cần đổi mật khẩu');}if(!r.ok)throw Error('Không kết nối được hệ thống');return r.json();}
+let reminderBusy=false;
+async function refreshReminderTile(){
+ const tile=document.getElementById('reminders33-tile');
+ if(!tile||reminderBusy||!onlineUser)return;
+ reminderBusy=true;
+ try{
+   const r=await fetch('/api/v33/reminders',{credentials:'same-origin',cache:'no-store'});
+   if(!r.ok)throw Error('Không tải được nhắc việc');
+   const d=await r.json(),c=d.counts;
+   if(!c||!['active','overdue','today','soon'].every(k=>Number.isInteger(c[k])&&c[k]>=0))throw Error('Dữ liệu không hợp lệ');
+   const current=document.getElementById('reminders33-tile');if(!current)return;
+   current.querySelector('#reminders33-count').textContent=c.active;
+   current.querySelector('#reminders33-note').textContent=c.overdue+' quá hạn · '+c.today+' hôm nay · '+c.soon+' sắp đến hạn';
+   current.style.background=c.overdue?'#fee2e2':c.today?'#ffedd5':c.soon?'#fef3c7':'#dcfce7';
+   current.style.color=c.overdue?'#991b1b':c.today?'#9a3412':c.soon?'#92400e':'#166534';
+ }catch(e){
+   const current=document.getElementById('reminders33-tile');
+   if(current){current.querySelector('#reminders33-count').textContent='—';current.querySelector('#reminders33-note').textContent='Chưa tải được dữ liệu';current.style.background='#e5e7eb';current.style.color='#475569'}
+ }finally{reminderBusy=false}
+}
 const originalNav=nav;
 nav=function(which){
  if(which==='upload'){location.href='/nhap-lieu';return;}
  originalNav(which);
+ refreshReminderTile();
  const menu=document.querySelector('#menu');
  if(menu){
    if(onlineUser?.role==='viewer'){menu.querySelector('[data-nav=upload]')?.remove();}
@@ -42,6 +63,6 @@ async function syncBoard(){
    const notice=document.createElement('details');notice.className='online-header-tools';const summary=document.createElement('summary');summary.textContent='Thông báo lịch công tác';notice.append(summary);const list=document.createElement('div');notice.append(list);if(location.pathname!='/trinh-chieu')document.querySelector('.top').insertAdjacentElement('afterend',notice);
    async function calendarNotices(){if(location.pathname==='/trinh-chieu')return;try{const d=await onlineGet('/api/v3/calendar-notices');summary.textContent='Thông báo lịch công tác ('+d.items.length+' cập nhật gần đây)';list.replaceChildren();for(const x of d.items){const a=document.createElement('a');a.href='/lich-cong-tac';a.textContent=x.label+' · '+x.day+' '+x.start+' · '+x.title;const p=document.createElement('p');p.append(a);list.append(p)}if(!d.items.length)list.textContent='Không có cập nhật gần đây'}catch(e){list.textContent='Không tải được thông báo'}}
    await calendarNotices();setInterval(calendarNotices,30000);
-   await syncBoard();setInterval(syncBoard,30000);
+   await syncBoard();setInterval(syncBoard,30000);refreshReminderTile();setInterval(refreshReminderTile,30000);
  }catch(e){console.error('Không tải được thông tin tài khoản',e);}
 })();
