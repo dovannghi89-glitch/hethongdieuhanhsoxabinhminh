@@ -1,0 +1,67 @@
+"""Synthetic V3.2 integration tests; no production access."""
+import os,tempfile,re,io
+from datetime import date,timedelta
+D=tempfile.TemporaryDirectory()
+os.environ.update(APP_ENV='development',DATABASE_URL='sqlite:///'+D.name+'/test.sqlite3',SESSION_SECRET='test-tasks-'+('x'*70),ALLOWED_HOSTS='*',ADMIN_INITIAL_PASSWORD='')
+from fastapi.testclient import TestClient
+from app.main import app,Base,engine,SessionLocal,User,ph
+from app.tasks32 import HEAD,today,status
+from openpyxl import Workbook,load_workbook
+from docx import Document
+def login(name):
+    c=TestClient(app)
+    t=re.search(r'id="csrf" value="([^"]+)"',c.get('/dang-nhap').text).group(1)
+    assert c.post('/api/login',json={'username':name,'password':'SyntheticTestPassword_123'},headers={'X-CSRF-Token':t}).status_code==200
+    return c,{'X-CSRF-Token':c.get('/api/me').json()['csrf']}
+def book(rows):
+    w=Workbook();s=w.active;s.title='NHIEM_VU'
+    for i,k in enumerate(HEAD,1):s.cell(4,i,k)
+    for r in rows:s.append(r)
+    b=io.BytesIO();w.save(b);return b.getvalue()
+def run():
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        for n,r,a in [('administrator','admin',None),('bxdd','editor','BXDD'),('viewer','viewer',None)]:
+            db.add(User(username=n,display=n,role=r,agency=a,password_hash=ph.hash('SyntheticTestPassword_123'),must_change=False))
+        db.commit()
+    c,h=login('administrator');e,eh=login('bxdd');v,vh=login('viewer')
+    day=date.fromisoformat(today())
+    def dt(n):return (day+timedelta(days=n)).isoformat()
+    def row(code,agency,due,done='',progress='Đang thực hiện'):
+        return [code,'1-CV/TU',dt(-20),'Nhiệm vụ kiểm thử',agency,'',dt(-14),dt(due),'',progress,done,'']
+    rows=[row('NV01','Ủy ban Kiểm tra',3),row('NV02','UBND xã',0),row('NV03','Ban Xây dựng Đảng',-1),row('NV04','UBND xã',-2,dt(-3)),row('NV05','UBND xã',-2,dt(-1)),row('NV06','Ban Xây dựng Đảng',4)]
+    url='/api/v32/tasks/import'
+    def up(client,headers,raw,action='preview',token=''):
+        return client.post(url,headers=headers,data={'action':action,'token':token},files={'file':('test.xlsx',raw)})
+    raw=book(rows)
+    assert up(e,eh,raw).status_code==403
+    assert up(v,vh,raw).status_code==403
+    assert up(c,{},raw).status_code==403
+    p=up(c,h,raw);assert p.status_code==200,p.text
+    assert p.json()['new']==6
+    assert up(c,h,raw,'commit','bad').status_code==409
+    assert up(c,h,raw,'commit',p.json()['token']).status_code==200
+    q='?start='+dt(-6)+'&end='+dt(0)
+    r=c.get('/api/v32/tasks'+q).json()
+    assert len(r['rows'])==6 and len(r['summary'])==3
+    assert {p['status'] for p in r['rows']}=={'Sắp đến hạn','Đến hạn','Quá hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Trong hạn'}
+    assert sum(p['carry'] for p in r['summary'])==6
+    assert len(e.get('/api/v32/tasks'+q).json()['rows'])==2
+    p=up(c,h,raw);assert p.json()['unchanged']==6
+    assert up(c,h,raw,'commit',p.json()['token']).status_code==200
+    assert up(c,h,book([rows[0],rows[0]])).status_code==422
+    assert up(c,h,book([row('NV07','Công an xã',1)])).status_code==422
+    assert c.post('/api/v32/tasks/snapshot',headers=h,json={'end':today()}).status_code==200
+    assert c.post('/api/v32/tasks/snapshot',headers=h,json={'end':today()}).status_code==409
+    changed=rows[2].copy();changed[10]=dt(0)
+    raw=book([changed]);p=up(c,h,raw);assert p.json()['updated']==1 and p.json()['retained']==5
+    assert up(c,h,raw,'commit',p.json()['token']).status_code==200
+    assert len(c.get('/api/v32/tasks'+q).json()['rows'])==6
+    assert next(p for p in c.get('/api/v32/tasks'+q+'&snapshot=true').json()['rows'] if p['code']=='NV03')['status']=='Quá hạn'
+    assert next(p for p in c.get('/api/v32/tasks'+q).json()['rows'] if p['code']=='NV03')['status']=='Hoàn thành trễ hạn'
+    x=c.get('/api/v32/tasks/export'+q+'&fmt=xlsx');assert x.status_code==200
+    assert load_workbook(io.BytesIO(x.content)).active.max_row==7
+    x=c.get('/api/v32/tasks/export'+q+'&fmt=docx');assert x.status_code==200
+    assert Document(io.BytesIO(x.content)).paragraphs
+    print('PASS V3.2 upload, five agencies, permissions, six deadline states, carry, dedup, snapshots and exports')
+if __name__=='__main__':run()
