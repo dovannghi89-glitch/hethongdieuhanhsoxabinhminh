@@ -19,6 +19,15 @@
    document.querySelector('#template-data').href=url+'&include_data=true';
  }
  choice.onchange=updateDownload;templateYear.onchange=updateDownload;updateDownload();
+ if(SESSION.role==='admin'){
+   const ay=document.querySelector('#aggregate-year');ay.innerHTML=years(Math.max(2025,Math.min(2030,vnYear)));
+   const updateAggregate=()=>{
+     const url='/api/v3/aggregate-template?year='+encodeURIComponent(ay.value);
+     document.querySelector('#aggregate-blank').href=url+'&include_data=false';
+     document.querySelector('#aggregate-data').href=url+'&include_data=true';
+   };
+   ay.onchange=updateAggregate;updateAggregate();
+ }
  document.querySelector('#upload-agency').onsubmit=async ev=>{
   ev.preventDefault(); const file=document.querySelector('#agency-file').files[0];if(!file)return;
   if(file.size>10*1024*1024){msg('Tệp Excel lớn hơn 10 MB',true);return}
