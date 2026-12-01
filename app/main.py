@@ -951,11 +951,14 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     try:book=read_xlsx(raw)
     except Exception as ex:raise HTTPException(422,str(ex))
     is_v3='TONG_HOP_QUAN_TRI' in book
+    is_cumulative=False
     if is_v3:
-        from .v3_helpers import aggregate_rows
-        year,all_entries=aggregate_rows(book['TONG_HOP_QUAN_TRI'])
+        from .v3_helpers import aggregate_rows, aggregate_targets, aggregate_mode
+        sheet=book['TONG_HOP_QUAN_TRI']
+        year,all_entries=aggregate_rows(sheet)
+        is_cumulative=aggregate_mode(sheet)
         selected_weeks=v21_import_weeks(form)
-        week=max(selected_weeks);targets=[]
+        week=max(selected_weeks);targets=aggregate_targets(sheet)
     else:
         base=book.get('Chỉ tiêu cơ bản') or {}
         if not base:raise HTTPException(422,'Không tìm thấy sheet Chỉ tiêu cơ bản')
@@ -1006,7 +1009,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     # Admin-only aggregate upload: preview then explicit confirm; the admin's
     # successful commit publishes immediately, whereas editor uploads still wait.
     all_entries=[e for e in all_entries if e[1] in selected_weeks and str(e[3]).strip()!='']
-    if is_v3 and not all_entries:raise HTTPException(422,'Không có dữ liệu trong kỳ đã chọn')
+    if is_v3 and not all_entries and not targets:raise HTTPException(422,'Không có dữ liệu trong kỳ đã chọn')
     groups={(a,w) for a,w,_,_ in all_entries}
     from decimal import Decimal
     validated=[]
@@ -1030,7 +1033,24 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
         validated.append((agency,w,code,txt))
     existing=db.scalars(select(Entry).where(Entry.year==year)).all()
     old_map={(e.agency,e.week,e.code):e for e in existing}
-    changes=[(a,w,c,v) for a,w,c,v in validated if (a,w,c) not in old_map or old_map[(a,w,c)].value!=v]
+    if is_cumulative:
+        from .cumulative33 import convert
+        converted=[]
+        try:
+            for agency in sorted({a for a,_,_,_ in validated}):
+                rows=convert([(w,c,v) for a,w,c,v in validated if a==agency],
+                             {(w,c):e.value for (a,w,c),e in old_map.items() if a==agency},
+                             METRICS,selected_weeks)
+                converted.extend((agency,w,c,v) for w,c,v in rows)
+        except (ValueError,ArithmeticError) as exc:raise HTTPException(422,str(exc))
+        validated=converted
+    def differs(a,w,c,v):
+        old=old_map.get((a,w,c))
+        if old is None:return True
+        if METRICS[c]['rule']=='TRẠNG THÁI':return old.value!=v
+        try:return Decimal(old.value)!=Decimal(v)
+        except ArithmeticError:return old.value!=v
+    changes=[(a,w,c,v) for a,w,c,v in validated if differs(a,w,c,v)]
     overwrites=[(a,w,c) for a,w,c,v in changes if (a,w,c) in old_map]
     existing_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
     target_changes=[(code,txt) for code,txt in targets if str(txt).strip() and existing_targets.get(code)!=str(txt).strip()]
@@ -1040,7 +1060,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
         try:plans33.plan_value(txt,m.get('unit',''))
         except ValueError:raise HTTPException(422,f'{code}: kế hoạch không hợp lệ')
     action=str(form.get('action','preview'))
-    state={'selected_weeks':selected_weeks,'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
+    state={'input_mode':'cumulative' if is_cumulative else 'legacy','cumulative_base':[(a,w,c,e.value) for (a,w,c),e in sorted(old_map.items()) if is_cumulative and (a,c) in {(x[0],x[2]) for x in validated}],'selected_weeks':selected_weeks,'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].note if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].modified_at.isoformat() if (a,w,c) in old_map and old_map[(a,w,c)].modified_at else None)
                       for a,w,c,_ in validated],
@@ -1075,7 +1095,9 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
         report.status='approved';report.submitted_at=now;report.reviewed_at=now;report.reviewed_by=u.id
         report.note='Quản trị nạp và công bố từ Excel tổng hợp'
     add_audit(db,u.username,'Quản trị nạp/công bố Excel tổng hợp',f'{year}: {len(changes)} ô thay đổi, {len(groups)} kỳ/đơn vị, {len(overwrites)} ô ghi đè, {len(target_changes)} chỉ tiêu kế hoạch')
-    db.commit()
+    try:db.commit()
+    except IntegrityError:
+        db.rollback();raise HTTPException(409,'Dữ liệu vừa thay đổi, kiểm tra lại file')
     return {**preview,'message':f'Đã cập nhật và công bố {len(changes)} ô; {len(groups)} kỳ/đơn vị được duyệt trên Dashboard.'}
 
 
