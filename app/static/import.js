@@ -22,12 +22,17 @@
    let data=await res.json();if(!res.ok)throw Error(data.detail||'Không đọc được Excel');
    msg(`Đơn vị ${data.agency} – năm ${data.year}: ${data.changed_cells} ô mới/thay đổi, ${data.unchanged_cells} ô đã có giữ nguyên, ${data.affected_weeks.length} tuần cần cập nhật. Có ${data.overwrite_cells} ô sẽ thay giá trị cũ.`);
    let area=document.querySelector('#preview');area.replaceChildren();
-   if(!data.changed_cells){area.textContent='Không có thay đổi để nạp.';return}
-   let confirm=document.createElement('button');confirm.className='btn gold';confirm.textContent='XÁC NHẬN NẠP '+data.changed_cells+' Ô DỮ LIỆU';
+   if(!data.changed_cells&&!data.targets_changed){area.textContent='Không có thay đổi để nạp.';return}
+   if(data.targets_changed){
+     const p=document.createElement('p');p.textContent=data.targets_changed+' chỉ tiêu kế hoạch năm sẽ cập nhật (áp dụng cho cả năm, không phụ thuộc kỳ lọc).';area.append(p);
+     const ul=document.createElement('ul');for(const t of data.target_conflicts||[]){const li=document.createElement('li');li.textContent=t.code+': '+(t.old??'Chưa có')+' → '+t.new;ul.append(li)}area.append(ul);
+   }
+   let confirm=document.createElement('button');confirm.className='btn gold';confirm.textContent='XÁC NHẬN NẠP '+data.changed_cells+' Ô DỮ LIỆU VÀ '+(data.targets_changed||0)+' KẾ HOẠCH';
    area.appendChild(confirm);
    confirm.onclick=async()=>{
     if(data.overwrite_cells&&!window.confirm(`Có ${data.overwrite_cells} ô đã lưu sẽ được thay đổi. Anh/chị xác nhận?`))return;
-    let send=new FormData();appendScope(send,selectedScope);send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
+    if(data.targets_changed&&!window.confirm('Xác nhận thay đổi '+data.targets_changed+' chỉ tiêu kế hoạch năm?'))return;
+    let send=new FormData();if(data.targets_changed)send.append('confirm_plans','yes');appendScope(send,selectedScope);send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
     confirm.disabled=true;
     try{let response=await fetch('/api/import-don-vi',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:send,credentials:'same-origin'});let j=await response.json();if(!response.ok)throw Error(j.detail||'Nạp lỗi');msg(j.message+' – '+j.changed_cells+' ô; '+j.affected_weeks.length+' tuần.');area.replaceChildren();}
     catch(e){msg(e.message,true)}finally{confirm.disabled=false}
