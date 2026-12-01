@@ -51,12 +51,14 @@ def parse(raw,asof):
             if sum(i.file_size for i in z.infolist())>40*1024*1024:raise ValueError('File quá lớn sau giải nén')
         wb=load_workbook(BytesIO(raw),read_only=True,data_only=False)
         ws=wb['NHIEM_VU']
-        if ws.max_row>5004 or ws.max_column>100:raise ValueError('Vượt giới hạn 5000 nhiệm vụ')
+        if (ws.max_row or 0)>5004 or (ws.max_column or 0)>100:raise ValueError('Vượt giới hạn 5000 nhiệm vụ')
+        if ws.max_row is None or ws.max_column is None:ws.reset_dimensions()
         if [c.value for c in next(ws.iter_rows(min_row=4,max_row=4,max_col=12))]!=HEAD:raise ValueError('Sai mẫu Excel')
         result={}
         aliases={v.casefold():k for k,v in AGENCIES.items()}
         aliases.update({'ủy ban mttq việt nam xã':'MTTQ','ubnd xã':'UBND','ủy ban kiểm tra đảng ủy xã':'UBKT','ủy ban kiểm tra':'UBKT'})
         for i,row in enumerate(ws.iter_rows(min_row=5,max_col=12),5):
+            if i>5004:raise ValueError('Vượt giới hạn 5000 nhiệm vụ')
             vals=[c.value for c in row]
             if all(v is None or v=='' for v in vals):continue
             try:
