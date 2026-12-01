@@ -141,6 +141,14 @@ def listing(request:Request,start:str,end:str,snapshot:bool=False,db=Depends(get
     if snapshot and not snap:raise HTTPException(404,'Chưa chốt kỳ này')
     rows=json.loads(snap.payload) if snap else list(current_rows(db).values())
     return {**report(scoped(rows,u),start,end),'snapshot':bool(snap),'today':today(),'role':u.role}
+@app.get('/api/v32/tasks/history')
+def history(request:Request,code:str,db=Depends(getdb)):
+    # Audit history may include former agency assignments; restrict it to administrators.
+    admin(request,db)
+    code=code.strip().upper()
+    if not db.get(Task32,code):raise HTTPException(404,'Không tìm thấy nhiệm vụ')
+    rows=db.scalars(select(TaskRevision32).where(TaskRevision32.code==code).order_by(TaskRevision32.id.desc()).limit(200)).all()
+    return {'code':code,'revisions':[{'at':r.at,'actor':r.actor,'before':json.loads(r.before),'after':json.loads(r.after)} for r in rows],'limit':200}
 @app.post('/api/v32/tasks/snapshot')
 async def snapshot(request:Request,db=Depends(getdb)):
     verify_csrf(request);u=admin(request,db);p=await request.json();end=str(p.get('end',''))
