@@ -10,8 +10,15 @@
  const r=await fetch('/api/excel-agencies',{credentials:'same-origin'});if(!r.ok)throw Error('Không tải được danh mục đơn vị');
  const info=await r.json(),choice=document.querySelector('#agency');
  for(const a of info.agencies){let op=document.createElement('option');op.value=a.code;op.textContent=a.name;choice.appendChild(op)}
- choice.onchange=()=>document.querySelector('#template').href='/api/mau-excel-don-vi?agency='+encodeURIComponent(choice.value);
- choice.onchange();
+ const templateYear=document.querySelector('#template-year');
+ const vnYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()));
+ templateYear.innerHTML=years(Math.max(2025,Math.min(2030,vnYear)));
+ function updateDownload(){
+   const url='/api/mau-excel-don-vi?agency='+encodeURIComponent(choice.value)+'&year='+encodeURIComponent(templateYear.value);
+   document.querySelector('#template').href=url+'&include_data=false';
+   document.querySelector('#template-data').href=url+'&include_data=true';
+ }
+ choice.onchange=updateDownload;templateYear.onchange=updateDownload;updateDownload();
  document.querySelector('#upload-agency').onsubmit=async ev=>{
   ev.preventDefault(); const file=document.querySelector('#agency-file').files[0];if(!file)return;
   if(file.size>10*1024*1024){msg('Tệp Excel lớn hơn 10 MB',true);return}
