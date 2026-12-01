@@ -1493,3 +1493,5 @@ from . import plans33
 from . import plans33_excel
 
 from . import reminders33
+
+from . import report_monitor33
