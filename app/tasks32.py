@@ -42,7 +42,7 @@ def dateval(v):
 def status(p,asof):
     due=p['extended'] or p['due']; done=p['completed']
     if p['progress'] in ('Hủy','Tạm dừng'):return p['progress']
-    if done and done<=asof:return 'Hoàn thành đúng hạn' if done<=due else 'Hoàn thành trễ hạn'
+    if done and done<=asof:return 'Hoàn thành trước hạn' if done<due else 'Hoàn thành đúng hạn' if done==due else 'Hoàn thành trễ hạn'
     d=(date.fromisoformat(due)-date.fromisoformat(asof)).days
     return 'Quá hạn' if d<0 else 'Đến hạn' if d==0 else 'Sắp đến hạn' if d<=3 else 'Trong hạn'
 def parse(raw,asof):
@@ -98,8 +98,8 @@ def report(rows,start,end):
     for code,name in AGENCIES.items():
         rr=[p for p in rows if p['agency']==code]
         if not rr:continue
-        counts={s:sum(p['status']==s for p in rr) for s in ('Trong hạn','Sắp đến hạn','Đến hạn','Quá hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Hủy','Tạm dừng')}
-        summary.append(dict(agency=name,total=len(rr),carry=sum(p['assigned']<start and (not p['completed'] or p['completed']>=start) and p['progress'] not in ('Hủy','Tạm dừng') for p in rr),new=sum(start<=p['assigned']<=end for p in rr),finished_period=sum(bool(p['completed']) and start<=p['completed']<=end for p in rr),**counts))
+        counts={s:sum(p['status']==s for p in rr) for s in ('Trong hạn','Sắp đến hạn','Đến hạn','Quá hạn','Hoàn thành trước hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Hủy','Tạm dừng')}
+        summary.append(dict(on_time_rate=round(100*(counts['Hoàn thành trước hạn']+counts['Hoàn thành đúng hạn'])/sum(counts[k] for k in ('Hoàn thành trước hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn')),2) if any(counts[k] for k in ('Hoàn thành trước hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn')) else None,agency=name,total=len(rr),carry=sum(p['assigned']<start and (not p['completed'] or p['completed']>=start) and p['progress'] not in ('Hủy','Tạm dừng') for p in rr),new=sum(start<=p['assigned']<=end for p in rr),finished_period=sum(bool(p['completed']) and start<=p['completed']<=end for p in rr),**counts))
     return {'rows':rows,'summary':summary,'start':start,'end':end}
 @app.get('/theo-doi-nhiem-vu')
 def page(request:Request,db=Depends(getdb)):
@@ -166,14 +166,14 @@ def export(request:Request,start:str,end:str,fmt:str='xlsx',snapshot:bool=False,
         for col,width in zip('ABCDEFGHIJ',(20,32,65,16,16,16,16,24,28,50)):s.column_dimensions[col].width=width
         for row in s.iter_rows():
             for c in row:c.alignment=Alignment(vertical='top',wrap_text=True)
-        t=w.create_sheet('TONG_HOP');fields=['agency','carry','new','total','finished_period','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Trong hạn','Sắp đến hạn','Đến hạn','Quá hạn','Hủy','Tạm dừng'];t.append(['Cơ quan','Chuyển tiếp','Giao mới','Lũy kế giao','Hoàn thành trong kỳ']+fields[5:])
+        t=w.create_sheet('TONG_HOP');fields=['agency','carry','new','total','finished_period','Hoàn thành trước hạn','Hoàn thành đúng hạn','Hoàn thành trễ hạn','Trong hạn','Sắp đến hạn','Đến hạn','Quá hạn','Hủy','Tạm dừng','on_time_rate'];t.append(['Cơ quan','Chuyển tiếp','Giao mới','Lũy kế giao','Hoàn thành trong kỳ']+fields[5:-1]+['Tỷ lệ hoàn thành đúng thời hạn (%)'])
         for p in data['summary']:t.append([p[k] for k in fields])
         t.freeze_panes='B2';t.column_dimensions['A'].width=40
         for c in t[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='991E2B')
         w.save(out);mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     elif fmt=='docx':
         d=Document();d.add_heading('BÁO CÁO THEO DÕI NHIỆM VỤ',0);d.add_paragraph(start+' – '+end+(' (Đã chốt)' if data['snapshot'] else ' (Tính từ dữ liệu hiện tại)'))
-        for s in data['summary']:d.add_paragraph(s['agency']+': '+str(s['total'])+' nhiệm vụ; '+str(s['Quá hạn'])+' quá hạn.')
+        for s in data['summary']:d.add_paragraph(s['agency']+': '+str(s['total'])+' nhiệm vụ; '+str(s['Quá hạn'])+' quá hạn; '+str(s['Hoàn thành trước hạn'])+' hoàn thành trước hạn; '+str(s['Hoàn thành đúng hạn'])+' đúng hạn; '+str(s['Hoàn thành trễ hạn'])+' trễ hạn.')
         for r in rr:d.add_paragraph(' | '.join(r))
         d.save(out);mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     else:raise HTTPException(422,'Chọn Word hoặc Excel')
