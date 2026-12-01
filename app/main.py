@@ -13,6 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, UniqueConstraint, select, delete
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.exc import IntegrityError
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from .core import META,ROSTER,METRICS,AGENCIES,AGENCY_NAME,YEARS,build_shots,build_period_shot,DERIVED_CODES,calc_series,metric_group
@@ -794,7 +795,8 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
     # missing newly proposed metrics. Match by code in column A, not by row:
     # adding a metric must never force agencies to retype historical weekly cells.
     allowed=dict(permitted)
-    found=set();entries=[]
+    found=set();entries=[];plan_inputs={}
+    plan_col=plans33_excel.plan_column(cells)
     row_keys=sorted(((int(k[1:]),str(v).strip()) for k,v in cells.items()
                     if re.fullmatch(r'A[1-9][0-9]*',k) and int(k[1:])>=8 and int(k[1:])<=1500),
                     key=lambda x:x[0])
@@ -812,6 +814,14 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
         if metric in found:raise HTTPException(422,f'Mã {metric} xuất hiện nhiều lần trong file')
         found.add(metric)
         meta=allowed[metric]
+        if plan_col:
+            addr=f'{plan_col}{row}'
+            if addr in cells.get('__FORMULAS__',[]):raise HTTPException(422,f'{metric}: không nhập công thức vào kế hoạch')
+            raw_plan=cells.get(addr)
+            if raw_plan is not None and str(raw_plan).strip():
+                if not plans33.eligible(metric,meta):raise HTTPException(422,f'{metric}: không hỗ trợ kế hoạch')
+                try:plan_inputs[metric]=plans33.plan_value(raw_plan,meta.get('unit',''))
+                except ValueError:raise HTTPException(422,f'{metric}: kế hoạch không hợp lệ')
         for week in range(1,53):
             x=5+week;col=''
             while x:x,r=divmod(x-1,26);col=chr(65+r)+col
@@ -834,8 +844,11 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
     entries=[e for e in entries if e[0] in selected_weeks]
     if not found:raise HTTPException(422,'Không có mã chỉ tiêu hợp lệ trong file Excel')
     missing_codes=[m for m in allowed if m not in found]
-    if not entries:
-        raise HTTPException(422,'File chưa có dữ liệu nào trong các ô tuần')
+    if not entries and not plan_inputs:
+        raise HTTPException(422,'File chưa có số liệu tuần hoặc kế hoạch năm')
+    prior_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
+    plan_changes=[{'code':c,'old':prior_targets.get(c),'new':v} for c,v in plan_inputs.items()
+                  if prior_targets.get(c)!=v]
     old=db.scalars(select(Entry).where(Entry.year==year,Entry.agency==code)).all()
     old_map={(r.week,r.code):r for r in old}
     reports={r.week:r for r in db.scalars(select(Report).where(Report.year==year,Report.agency==code)).all()}
@@ -855,20 +868,25 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
                        old_map[(w,c)].note if (w,c) in old_map else None,
                        old_map[(w,c)].modified_at.isoformat() if (w,c) in old_map and old_map[(w,c)].modified_at else None)
                       for w,c,_ in entries],
-           'reports':[(w,reports[w].status if w in reports else None) for w in sorted({w for w,_,_ in entries})]}
+           'reports':[(w,reports[w].status if w in reports else None) for w in sorted({w for w,_,_ in entries})],
+           'plans':[(c,prior_targets.get(c)) for c in sorted(plan_inputs)]}
     digest=excel_preview_token(u,raw,state)
     preview={'ok':True,'agency':code,'year':year,'total_nonblank_cells':len(entries),'unchanged_cells':unchanged,
              'changed_cells':len(changed),'overwrite_cells':len(conflicts),
              'affected_weeks':sorted(set(w for w,_,_ in changed)),
              'sample_conflicts':conflicts[:8], 'preview_token':digest,
              'publication':'approved' if u.role=='admin' else 'submitted',
-             'missing_codes':len(missing_codes), 'missing_code_examples':missing_codes[:6]}
+             'missing_codes':len(missing_codes), 'missing_code_examples':missing_codes[:6],
+             'targets_changed':len(plan_changes),'target_conflicts':plan_changes}
     action=str(form.get('action','preview'))
     if action=='preview':return preview
     if action!='commit':raise HTTPException(422,'Thao tác không hợp lệ')
     if str(form.get('confirm',''))!='yes':raise HTTPException(422,'Chưa xác nhận nạp dữ liệu')
     require_preview_token(form,digest)
-    if not changed:return {**preview,'message':'File không có số liệu mới; dữ liệu đã có được giữ nguyên.'}
+    if not changed and not plan_changes:return {**preview,'message':'File không có số liệu mới; dữ liệu đã có được giữ nguyên.'}
+    if plan_changes and str(form.get('confirm_plans',''))!='yes':raise HTTPException(422,'Cần xác nhận cập nhật kế hoạch năm')
+    for change in plan_changes:
+        plans33.apply_target(db,u,year,change['code'],change['new'],change['old'])
     now=datetime.now(timezone.utc)
     for week,metric,value in changed:
         prior=old_map.get((week,metric))
@@ -894,8 +912,11 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
             report.status='submitted';report.reviewed_by=None;report.reviewed_at=None
         report.submitted_at=now;report.note='Nạp Excel đơn vị'
     add_audit(db,u.username,'Nạp Excel đơn vị',f'{code} {year}, file {file.filename[:60]}, {len(changed)} ô, {len(set(w for w,_,_ in changed))} tuần, ghi đè {len(conflicts)}')
-    db.commit()
-    return {**preview,'message':('Đã nạp và công bố số liệu' if u.role=='admin' else 'Đã nạp thành công; đang chờ Văn phòng duyệt')}
+    try:db.commit()
+    except IntegrityError:
+        db.rollback();raise HTTPException(409,'Dữ liệu vừa thay đổi, kiểm tra lại file')
+    message=('Đã cập nhật kế hoạch năm' if not changed else 'Đã nạp và công bố số liệu' if u.role=='admin' else 'Đã nạp số liệu; đang chờ Văn phòng duyệt')
+    return {**preview,'message':message}
 
 @app.post('/api/import-xlsx')
 async def import_xlsx(request:Request,db=Depends(getdb)):
@@ -1446,3 +1467,4 @@ from . import calendar_extra
 from . import tasks32
 
 from . import plans33
+from . import plans33_excel
