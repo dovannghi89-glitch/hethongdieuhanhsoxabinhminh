@@ -18,7 +18,7 @@ def day_label(d):
     return ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ nhật'][x.weekday()]+' '+x.strftime('%d/%m/%Y')
 def values(e,labels):
     return [day_label(e['day']),e['start']+' – '+e['end'],e['title'],e['host'],e['people'],e['place'],e['prepare'],labels[e['status']],e['note']]
-def export_calendar(rows,start,end,fmt,labels):
+def export_calendar(rows,start,end,fmt,labels,scope='published'):
     out=BytesIO()
     if fmt=='xlsx':
         wb=Workbook();ws=wb.active;ws.title='LICH_CONG_TAC';ws.append(HEAD)
@@ -30,7 +30,7 @@ def export_calendar(rows,start,end,fmt,labels):
         for row in ws.iter_rows():
             for c in row:c.alignment=Alignment(wrap_text=True,vertical='top')
         ws.freeze_panes='C2';ws.auto_filter.ref=ws.dimensions
-        info=wb.create_sheet('PHAM_VI');info.append(['Từ ngày',start]);info.append(['Đến ngày',end]);info.append(['Phạm vi','Lịch được phép phổ biến; không gồm lịch nội bộ, dự kiến hoặc đề xuất'])
+        info=wb.create_sheet('PHAM_VI');info.append(['Từ ngày',start]);info.append(['Đến ngày',end]);info.append(['Phạm vi','NỘI BỘ QUẢN TRỊ – gồm lịch dự kiến, đề xuất và nội bộ' if scope=='all' else 'Lịch được phép phổ biến; không gồm lịch nội bộ, dự kiến hoặc đề xuất'])
         wb.save(out);mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     else:
         d=Document();sec=d.sections[0];sec.orientation=WD_ORIENT.LANDSCAPE;sec.page_width=Cm(29.7);sec.page_height=Cm(21);sec.top_margin=Cm(2);sec.bottom_margin=Cm(2);sec.left_margin=Cm(2);sec.right_margin=Cm(2)
@@ -39,6 +39,7 @@ def export_calendar(rows,start,end,fmt,labels):
         for cell,txt in zip(t.rows[0].cells,['ĐẢNG BỘ TỈNH QUẢNG NGÃI\nĐẢNG ỦY XÃ BÌNH MINH\n*','ĐẢNG CỘNG SẢN VIỆT NAM\nBình Minh, ngày ... tháng ... năm ...']):
             p=cell.paragraphs[0];p.alignment=WD_ALIGN_PARAGRAPH.CENTER;p.add_run(txt).bold=True
         p=d.add_paragraph();p.alignment=WD_ALIGN_PARAGRAPH.CENTER;p.add_run('LỊCH CÔNG TÁC').bold=True
+        if scope=='all':d.add_paragraph('BẢN NỘI BỘ QUẢN TRỊ – KHÔNG PHÁT HÀNH')
         p=d.add_paragraph('của Thường trực Đảng ủy\nTừ ngày '+date.fromisoformat(start).strftime('%d/%m/%Y')+' đến ngày '+date.fromisoformat(end).strftime('%d/%m/%Y'));p.alignment=WD_ALIGN_PARAGRAPH.CENTER
         headers=['Ngày','Buổi','Thời gian','Nội dung công tác','Chủ trì','Thành phần','Địa điểm','Chuẩn bị','Trạng thái / Ghi chú']
         table=d.add_table(rows=1,cols=len(headers));table.style='Table Grid';table.autofit=False
