@@ -173,3 +173,24 @@ def export_plans(request:Request,year:int,week:int=52,agency:str='',fmt:str='xls
         d.save(out);media='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     out.seek(0)
     return StreamingResponse(out,media_type=media,headers={'Content-Disposition':f'attachment; filename="BINH_MINH_KE_HOACH_{year}_T{week:02d}.{fmt}"','Cache-Control':'no-store'})
+
+
+@app.get('/api/v33/plans/compare')
+def compare_plans(request:Request,year:int,week:int=52,agency:str='',compare_year:int=2025,db=Depends(getdb)):
+    year_check(compare_year)
+    if compare_year==year:raise HTTPException(422,'Chọn hai năm khác nhau')
+    current=plans(request,year,agency,week,db)
+    previous=plans(request,compare_year,agency,week,db)
+    old={r['code']:r for r in previous['rows']}
+    rows=[]
+    for r in current['rows']:
+        p=old.get(r['code'],{})
+        delta=rate=None
+        try:
+            if r['actual'] is not None and p.get('actual') is not None:
+                a,b=number(r['actual']),number(p['actual'])
+                delta=str(a-b)
+                if b>0:rate=str((a-b)*100/b)
+        except (ValueError,TypeError,ArithmeticError):pass
+        rows.append(dict(code=r['code'],agency=r['agency'],name=r['name'],unit=r['unit'],rule=METRICS[r['code']]['rule'],current=r['actual'],previous=p.get('actual'),current_target=r['target'],previous_target=p.get('target'),delta=delta,rate=rate,current_last_week=r['last_week'],previous_last_week=p.get('last_week'),current_approved_weeks=r['approved_weeks'],previous_approved_weeks=p.get('approved_weeks'),coverage_warning=r['approved_weeks']<week or p.get('approved_weeks',0)<week or r['last_week']!=p.get('last_week')))
+    return dict(year=year,compare_year=compare_year,week=week,agencies=current['agencies'],rows=rows,note='So sánh theo mã và quy tắc hiện hành, chỉ dùng báo cáo đã duyệt. Thiếu dữ liệu khác 0. Chênh lệch tỷ lệ % được biểu thị bằng điểm phần trăm ở cột chênh lệch; tỷ lệ biến động là phần trăm tương đối. Kiểm tra độ đầy đủ và kỳ gần nhất trước khi kết luận.')
