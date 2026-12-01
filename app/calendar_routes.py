@@ -112,10 +112,12 @@ def calendar_history(event_id:int,request:Request,db=Depends(getdb)):
     admin(request,db)
     return [{'actor':r.actor,'at':r.at,'before':json.loads(r.before),'after':json.loads(r.after)} for r in db.scalars(select(CalendarRevision).where(CalendarRevision.event_id==event_id).order_by(CalendarRevision.id.desc()).limit(100)).all()]
 @app.get('/api/v3/calendar-export')
-def calendar_export(request:Request,start:str,end:str,fmt:str='xlsx',db=Depends(getdb)):
+def calendar_export(request:Request,start:str,end:str,fmt:str='xlsx',db=Depends(getdb),scope:str='published'):
     u=auth(request,db);data=rows(db,u,start,end)
     # Published shared calendar only for ordinary exports; admin can access internal via UI.
-    data=[r for r in data if r['visibility']=='shared' and r['status'] in ('official','done','postponed','cancelled')]
+    if scope not in ('published','all'):raise HTTPException(422,'Sai phạm vi xuất')
+    if scope=='all' and u.role!='admin':raise HTTPException(403,'Chỉ quản trị được xuất lịch nội bộ')
+    if scope=='published':data=[r for r in data if r['visibility']=='shared' and r['status'] in ('official','done','postponed','cancelled')]
     if fmt not in ('xlsx','docx'):raise HTTPException(422,'Chọn Word hoặc Excel')
-    stream,mime=export_calendar(data,start,end,fmt,STATUS_LABEL)
+    stream,mime=export_calendar(data,start,end,fmt,STATUS_LABEL,scope)
     return StreamingResponse(stream,media_type=mime,headers={'Content-Disposition':f'attachment; filename="LICH_CONG_TAC_{start}_{end}.{fmt}"'})
