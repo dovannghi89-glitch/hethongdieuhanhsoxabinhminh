@@ -7,47 +7,38 @@
  if(SESSION.role==='admin')a.add(new Option('Tất cả cơ quan',''));
  for(const unit of list.agencies)a.add(new Option(unit.name,unit.code));
  a.disabled=SESSION.role!=='admin';
- let generation=0, busy=false;
- const labels={draft:'Nháp',submitted:'Chờ duyệt',approved:'Đã duyệt',rejected:'Trả lại'};
+ let generation=0,busy=false;
  const td=(tr,value)=>{let c=tr.insertCell();c.textContent=value??'—';return c};
- const field=(tr,value,readOnly,label)=>{let c=tr.insertCell(),i=document.createElement('input');i.value=value??'';i.readOnly=readOnly;i.setAttribute('aria-label',label);c.append(i);return i};
+ function filter(){const q=f.value.trim().toLocaleLowerCase('vi');for(const tr of tbody.rows)tr.hidden=!tr.dataset.search.includes(q)}
  async function load(){
-   const g=++generation, year=Number(y.value), agency=a.value;
+   const g=++generation,year=Number(y.value),agency=a.value;
    tbody.replaceChildren();
    const data=await req('/api/v33/plans?year='+year+'&agency='+encodeURIComponent(agency));
    if(g!==generation)return;
    for(const r of data.rows){
-     let p=r.proposal,st=p?.status||(r.approved!=null?'approved':'new'),editable=['new','draft','rejected'].includes(st);
      const tr=tbody.insertRow();tr.dataset.search=(r.code+' '+r.name+' '+r.agency).toLocaleLowerCase('vi');
-     td(tr,r.code+' – '+r.name+' ('+r.unit+')');td(tr,r.approved);
-     const v=field(tr,p?.value??r.approved,!editable,r.name+' kế hoạch');
-     v.inputMode='decimal';
-     const b=field(tr,p?.basis,!editable,r.name+' căn cứ');
-     td(tr,labels[st]||'Chưa nhập');
-     const n=field(tr,p?.note,false,r.name+' ghi chú');
-     const actions=tr.insertCell();
-     const btn=(label,action)=>{
-       const x=document.createElement('button');x.type='button';x.className='btn';x.textContent=label;actions.append(x);
-       x.onclick=async()=>{
-         if(busy||g!==generation||year!==Number(y.value)||agency!==a.value)return;
-         if(['approve','reopen','reject'].includes(action)&&!confirm(label+' – '+r.name+'?'))return;
-         busy=true;x.disabled=true;y.disabled=true;a.disabled=true;$('load').disabled=true;
-         try{
-           await req('/api/v33/plans','POST',{year,code:r.code,version:p?.version??0,action,value:v.value,basis:b.value,note:n.value});
-           msg('Đã lưu: '+r.name);await load();
-         }catch(e){msg(e.message,true)}
-         finally{busy=false;x.disabled=false;y.disabled=false;a.disabled=SESSION.role!=='admin';$('load').disabled=false}
-       };
+     td(tr,r.code+' – '+r.name+' ('+r.unit+')');
+     const saved=td(tr,r.target);
+     let expected=r.target;
+     const input=document.createElement('input');input.value=r.target??'';input.inputMode='decimal';input.setAttribute('aria-label',r.name+' kế hoạch');tr.insertCell().append(input);
+     const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Lưu';tr.insertCell().append(button);
+     button.onclick=async()=>{
+       if(busy||g!==generation||year!==Number(y.value)||agency!==a.value)return;
+       if(!input.value.trim()){msg('Ô trống không xóa kế hoạch đã lưu.');return}
+       if(!confirm('Cập nhật kế hoạch '+r.name+': '+(expected??'Chưa có')+' → '+input.value+'?'))return;
+       busy=true;button.disabled=true;input.disabled=true;y.disabled=true;a.disabled=true;$('load').disabled=true;
+       try{
+         await req('/api/v33/plans','POST',{year,code:r.code,expected,value:input.value,confirm:true});
+         const fresh=await req('/api/v33/plans?year='+year+'&agency='+encodeURIComponent(agency));
+         const row=fresh.rows.find(x=>x.code===r.code);
+         if(!row)throw Error('Không tìm thấy chỉ tiêu sau cập nhật');
+         expected=row.target;saved.textContent=expected??'—';input.value=expected??'';msg('Đã cập nhật: '+r.name);
+       }catch(e){msg(e.message,true)}
+       finally{busy=false;button.disabled=false;input.disabled=false;y.disabled=false;a.disabled=SESSION.role!=='admin';$('load').disabled=false}
      };
-     if(editable){btn('Lưu nháp','draft');btn('Gửi duyệt','submit')}
-     if(SESSION.role==='admin'){
-       if(st==='submitted'){btn('Duyệt','approve');btn('Trả lại','reject')}
-       if(st==='approved')btn('Mở điều chỉnh','reopen');
-     }
    }
    filter();
  }
- function filter(){let q=f.value.trim().toLocaleLowerCase('vi');for(const tr of tbody.rows)tr.hidden=!tr.dataset.search.includes(q)}
  const reload=()=>load().catch(e=>msg(e.message,true));
  y.onchange=reload;a.onchange=reload;$('load').onclick=reload;f.oninput=filter;await load();
 })().catch(e=>msg(e.message,true));
