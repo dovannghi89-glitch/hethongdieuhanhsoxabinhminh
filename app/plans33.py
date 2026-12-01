@@ -194,3 +194,24 @@ def compare_plans(request:Request,year:int,week:int=52,agency:str='',compare_yea
         except (ValueError,TypeError,ArithmeticError):pass
         rows.append(dict(code=r['code'],agency=r['agency'],name=r['name'],unit=r['unit'],rule=METRICS[r['code']]['rule'],current=r['actual'],previous=p.get('actual'),current_target=r['target'],previous_target=p.get('target'),delta=delta,rate=rate,current_last_week=r['last_week'],previous_last_week=p.get('last_week'),current_approved_weeks=r['approved_weeks'],previous_approved_weeks=p.get('approved_weeks'),coverage_warning=r['approved_weeks']<week or p.get('approved_weeks',0)<week or r['last_week']!=p.get('last_week')))
     return dict(year=year,compare_year=compare_year,week=week,agencies=current['agencies'],rows=rows,note='So sánh theo mã và quy tắc hiện hành, chỉ dùng báo cáo đã duyệt. Thiếu dữ liệu khác 0. Chênh lệch tỷ lệ % được biểu thị bằng điểm phần trăm ở cột chênh lệch; tỷ lệ biến động là phần trăm tương đối. Kiểm tra độ đầy đủ và kỳ gần nhất trước khi kết luận.')
+
+
+@app.get('/api/v33/plans/history')
+def plan_history(request:Request,year:int,agency:str='',code:str='',limit:int=200,before_id:int=0,db=Depends(getdb)):
+    u=auth(request,db);year_check(year)
+    if u.role=='viewer':
+        if agency and agency not in AGENCY_NAME:raise HTTPException(422,'Sai cơ quan')
+        a=agency
+    else:a=scope(u,agency)
+    if not 1<=limit<=500 or before_id<0:raise HTTPException(422,'Giới hạn không hợp lệ')
+    query=select(PlanRevision33).where(PlanRevision33.year==year)
+    if a:query=query.where(PlanRevision33.agency==a)
+    if code:
+        m=METRICS.get(code)
+        if not eligible(code,m):raise HTTPException(422,'Mã chỉ tiêu không hợp lệ')
+        if a and m['agency_code']!=a:raise HTTPException(403,'Chỉ tiêu không thuộc phạm vi')
+        query=query.where(PlanRevision33.code==code)
+    if before_id:query=query.where(PlanRevision33.id<before_id)
+    found=db.scalars(query.order_by(PlanRevision33.id.desc()).limit(limit+1)).all()
+    rows=[dict(id=r.id,year=r.year,agency=r.agency,code=r.code,name=METRICS.get(r.code,{}).get('name',r.code),actor=r.actor,before=r.before,after=r.after,created=(r.created.replace(tzinfo=timezone.utc) if r.created.tzinfo is None else r.created).isoformat()) for r in found[:limit]]
+    return dict(rows=rows,next_before_id=rows[-1]['id'] if len(found)>limit else None)
