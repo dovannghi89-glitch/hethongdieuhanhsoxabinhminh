@@ -1,8 +1,10 @@
 """Synthetic V3.2 integration tests; no production access."""
-import os,tempfile,re,io
+import os,tempfile,re,io,zipfile
 from datetime import date,timedelta
+# Fixed isolated CI PostgreSQL address only; never accept production connection strings.
+pg_test=os.environ.get('V32_TEST_POSTGRES')=='1'
 D=tempfile.TemporaryDirectory()
-os.environ.update(APP_ENV='development',DATABASE_URL='sqlite:///'+D.name+'/test.sqlite3',SESSION_SECRET='test-tasks-'+('x'*70),ALLOWED_HOSTS='*',ADMIN_INITIAL_PASSWORD='')
+os.environ.update(APP_ENV='development',DATABASE_URL='postgresql+psycopg://v32test:ci_test_only@127.0.0.1:5432/v32test' if pg_test else 'sqlite:///'+D.name+'/test.sqlite3',SESSION_SECRET='test-tasks-'+('x'*70),ALLOWED_HOSTS='*',ADMIN_INITIAL_PASSWORD='')
 from fastapi.testclient import TestClient
 from app.main import app,Base,engine,SessionLocal,User,ph
 from app.tasks32 import HEAD,today,status
@@ -34,6 +36,14 @@ def run():
     def up(client,headers,raw,action='preview',token=''):
         return client.post(url,headers=headers,data={'action':action,'token':token},files={'file':('test.xlsx',raw)})
     raw=book(rows)
+    missing=io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw)) as src, zipfile.ZipFile(missing,'w',zipfile.ZIP_DEFLATED) as dst:
+        for name in src.namelist():
+            payload=src.read(name)
+            if name=='xl/worksheets/sheet1.xml':payload=re.sub(rb'<dimension\\b[^>]*/>',b'',payload)
+            dst.writestr(name,payload)
+    dimcheck=up(c,h,missing.getvalue());assert dimcheck.status_code==200,dimcheck.text
+    assert dimcheck.json()['new']==7
     assert up(e,eh,raw).status_code==403
     assert up(v,vh,raw).status_code==403
     assert up(c,{},raw).status_code==403
