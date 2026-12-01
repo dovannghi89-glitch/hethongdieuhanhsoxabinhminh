@@ -116,3 +116,32 @@ async def save(request:Request,db=Depends(getdb)):
         before=json.dumps(before,ensure_ascii=False),after=json.dumps(after,ensure_ascii=False)))
     add_audit(db,u.username,'Nhắc việc '+action,str(r.id));db.commit()
     return dict(ok=True,row=decorate(r,u,today()))
+
+@app.get('/api/v33/reminders/export')
+def export_reminders(request:Request,db=Depends(getdb)):
+    from io import BytesIO
+    from fastapi.responses import StreamingResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    data=listing(request,db)
+    wb=Workbook();ws=wb.active;ws.title='NHAC_VIEC'
+    ws.append(['Mã việc','Số ký hiệu văn bản','Nội dung cần thực hiện','Cơ quan giao','Cơ quan thực hiện','Thời hạn','Ngày hoàn thành','Trạng thái','Số ngày còn lại','Ghi chú'])
+    labels={'done':'Đã hoàn thành','overdue':'Quá hạn','today':'Hôm nay','soon':'Sắp đến hạn','open':'Trong hạn'}
+    for r in data['rows']:
+        ws.append([r['id'],r['source'],r['title'],r['origin_name'],r['agency_name'],r['due'],r['completed'] or '',labels[r['status']],None if r['completed'] else r['days'],r['note']])
+        for c in ws[ws.max_row]:
+            if isinstance(c.value,str):c.data_type='s'
+    for c in ws[1]:
+        c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='991B1B')
+    for col,width in zip('ABCDEFGHIJ',(12,24,65,32,36,16,18,22,18,45)):
+        ws.column_dimensions[col].width=width
+    for row in ws.iter_rows():
+        for c in row:c.alignment=Alignment(vertical='top',wrap_text=True)
+    ws.freeze_panes='D2';ws.auto_filter.ref=ws.dimensions
+    summary=wb.create_sheet('TONG_HOP')
+    summary.append(['Ngày thống kê',data['today']])
+    for k,name in [('active','Đang xử lý'),('overdue','Quá hạn'),('today','Hôm nay'),('soon','Sắp đến hạn'),('open','Trong hạn'),('done','Đã hoàn thành')]:
+        summary.append([name,data['counts'][k]])
+    summary.column_dimensions['A'].width=28;summary.column_dimensions['B'].width=20
+    out=BytesIO();wb.save(out);out.seek(0)
+    return StreamingResponse(out,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':'attachment; filename="BINH_MINH_NHAC_VIEC_'+data['today']+'.xlsx"','Cache-Control':'no-store'})
