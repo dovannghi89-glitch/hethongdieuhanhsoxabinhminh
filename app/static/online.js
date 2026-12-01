@@ -13,12 +13,13 @@ async function refreshReminderTile(){
    if(!c||!['active','overdue','today','soon'].every(k=>Number.isInteger(c[k])&&c[k]>=0))throw Error('Dữ liệu không hợp lệ');
    const current=document.getElementById('reminders33-tile');if(!current)return;
    current.querySelector('#reminders33-count').textContent=c.active;
-   current.querySelector('#reminders33-note').textContent=c.overdue+' quá hạn · '+c.today+' hôm nay · '+c.soon+' sắp đến hạn';
+   for(const key of ['overdue','today','soon'])current.querySelector('#reminders33-'+key).textContent=c[key];
+   current.querySelector('#reminders33-note').textContent='';
    current.style.background=c.overdue?'#fee2e2':c.today?'#ffedd5':c.soon?'#fef3c7':'#dcfce7';
    current.style.color=c.overdue?'#991b1b':c.today?'#9a3412':c.soon?'#92400e':'#166534';
  }catch(e){
    const current=document.getElementById('reminders33-tile');
-   if(current){current.querySelector('#reminders33-count').textContent='—';current.querySelector('#reminders33-note').textContent='Chưa tải được dữ liệu';current.style.background='#e5e7eb';current.style.color='#475569'}
+   if(current){current.querySelector('#reminders33-count').textContent='—';for(const key of ['overdue','today','soon'])current.querySelector('#reminders33-'+key).textContent='—';current.querySelector('#reminders33-note').textContent='Chưa tải được dữ liệu';current.style.background='#e5e7eb';current.style.color='#475569'}
  }finally{reminderBusy=false}
 }
 const originalNav=nav;
