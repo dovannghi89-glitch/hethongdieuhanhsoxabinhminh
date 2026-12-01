@@ -51,11 +51,16 @@ def run():
         assert '06/12/2026' in table.cell(14,0).text
         assert table.cell(4,3).text=='Lịch đã đổi'
         assert sum(row.cells[3].text=='Làm việc tại cơ quan' for row in table.rows)==13
+    res=c.get('/api/v3/calendar-export'+q+'&fmt=xlsx&scope=all')
+    assert res.status_code==200,res.text
+    assert load_workbook(io.BytesIO(res.content)).active.max_row==4
+    assert v.get('/api/v3/calendar-export'+q+'&scope=all').status_code==403
     res=c.get('/api/v3/calendar-export?start=2026-12-01&end=2026-12-31&fmt=docx')
     assert res.status_code==200
     assert len(Document(io.BytesIO(res.content)).tables[1].rows)==63
     from app.main import validate_presentation_config,PRESENTATION_DEFAULT
     assert 'calendar' in validate_presentation_config(PRESENTATION_DEFAULT)['slides']
+    assert 'tasks32' in validate_presentation_config(PRESENTATION_DEFAULT)['slides']
     eid=event['id'];base=url+'/'+str(eid)+'/attachments'
     raw=b'%PDF-1.4\nSynthetic test file\n'
     assert e.post(base,files={'file':('test.pdf',raw)},headers=eh).status_code==403
