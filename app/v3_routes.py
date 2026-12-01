@@ -56,8 +56,19 @@ def event(db,u,t,p):
 def obj(row):return {c.name:getattr(row,c.name) for c in row.__table__.columns}
 
 @app.get('/api/v3/aggregate-template')
-def aggregate_template(request:Request,db=Depends(getdb)):
-    admin(request,db);p=ROOT.parent/'excel_v3/BINH_MINH_TONG_HOP_QUAN_TRI_V3_DU_THAO.xlsx';return FileResponse(p,filename=p.name)
+def aggregate_template(request:Request,year:int=2026,include_data:bool=False,db=Depends(getdb)):
+    admin(request,db)
+    from .main import Target
+    from .plans33 import eligible,year_check
+    from .v3_helpers import make_aggregate_workbook
+    from fastapi.responses import StreamingResponse
+    year_check(year)
+    p=ROOT.parent/'excel_v3/BINH_MINH_TONG_HOP_QUAN_TRI_V3_DU_THAO.xlsx'
+    targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()} if include_data else {}
+    entries={(e.agency,e.week,e.code):e.value for e in db.scalars(select(Entry).where(Entry.year==year)).all()} if include_data else {}
+    try:out=make_aggregate_workbook(p,year,targets,entries,eligible)
+    except (ValueError,ArithmeticError) as exc:raise HTTPException(422,str(exc))
+    return StreamingResponse(out,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',headers={'Content-Disposition':f'attachment; filename="BINH_MINH_QUAN_TRI_{year}_V33.xlsx"','Cache-Control':'no-store'})
 
 @app.get('/api/v3/theme')
 def get_theme(request:Request,db=Depends(getdb)):

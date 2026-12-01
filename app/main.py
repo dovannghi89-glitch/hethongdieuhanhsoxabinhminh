@@ -13,6 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, UniqueConstraint, select, delete
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.exc import IntegrityError
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from .core import META,ROSTER,METRICS,AGENCIES,AGENCY_NAME,YEARS,build_shots,build_period_shot,DERIVED_CODES,calc_series,metric_group
@@ -453,12 +454,21 @@ def catalog(request:Request,agency:str='',db=Depends(getdb)):
     return {'agency':agency,'agencies':[{'code':a,'name':b} for a,b,_ in AGENCIES] if u.role=='admin' else [{'code':u.agency,'name':AGENCY_NAME[u.agency]}], 'metrics':[{k:m.get(k) for k in ('id','name','unit','rule','category','group','status')} for m in METRICS.values() if m['agency_code']==agency and m['id'] not in DERIVED_CODES], 'years':YEARS}
 
 @app.get('/api/entries')
-def entries(request:Request,year:int,week:int,agency:str='',db=Depends(getdb)):
+def entries(request:Request,year:int,week:int,agency:str='',input_mode:str='legacy',db=Depends(getdb)):
     u=auth(request,db);checked_period(year,week)
     agency=managed_agency(u,agency or (u.agency if u.role!='admin' else 'VPDU'))
     rows=db.scalars(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==agency)).all()
     report=getreport(db,year,week,agency)
-    return {'status':report.status if report else 'draft','review_note':report.note if report else '', 'entries':{r.code:{'value':r.value,'note':r.note} for r in rows}}
+    values={r.code:{'value':r.value,'note':r.note} for r in rows}
+    if input_mode=='cumulative':
+        from .cumulative33 import cumulative_values
+        all_rows=db.scalars(select(Entry).where(Entry.year==year,Entry.agency==agency,Entry.week<=week)).all()
+        stored={(r.week,r.code):r.value for r in all_rows}
+        for code,item in values.items():
+            if METRICS.get(code,{}).get('rule')=='PHÁT SINH':
+                item['value']=str(cumulative_values(stored,code)[week])
+    elif input_mode!='legacy':raise HTTPException(422,'Chế độ nhập không hợp lệ')
+    return {'status':report.status if report else 'draft','review_note':report.note if report else '', 'entries':values}
 
 @app.post('/api/entries')
 async def save_entries(request:Request,db=Depends(getdb)):
@@ -471,6 +481,21 @@ async def save_entries(request:Request,db=Depends(getdb)):
     items=payload.get('entries')
     if not isinstance(items,list) or len(items)>240:raise HTTPException(422,'Danh sách số liệu không hợp lệ')
     if len({e.get('code') for e in items if isinstance(e,dict)})!=len(items):raise HTTPException(422,'Có mã chỉ tiêu trùng trong dữ liệu gửi')
+    mode=payload.get('input_mode','legacy')
+    if mode not in ('legacy','cumulative'):raise HTTPException(422,'Chế độ nhập không hợp lệ')
+    if mode=='cumulative':
+        from .cumulative33 import convert
+        stored={(e.week,e.code):e.value for e in db.scalars(select(Entry).where(Entry.year==year,Entry.agency==agency)).all()}
+        for item in items:
+            if not isinstance(item,dict):raise HTTPException(422,'Dữ liệu không hợp lệ')
+            code=str(item.get('code',''));m=METRICS.get(code)
+            if not m or m['agency_code']!=agency or code in DERIVED_CODES:raise HTTPException(403,'Mã chỉ tiêu không thuộc đơn vị')
+            raw=item.get('value')
+            if raw is None or not str(raw).strip():continue
+            if m['rule']=='PHÁT SINH':
+                try:
+                    item['value']=convert([(week,code,str(raw).strip().replace(',','.'))],stored,METRICS,[week])[0][2]
+                except (ValueError,ArithmeticError) as exc:raise HTTPException(422,str(exc))
     for item in items:
         if not isinstance(item,dict):raise HTTPException(422)
         code=str(item.get('code',''))
@@ -490,6 +515,7 @@ async def save_entries(request:Request,db=Depends(getdb)):
                     value=str(d)
                 except Exception:raise HTTPException(422,f'{code}: yêu cầu nhập số hợp lệ, không âm với dữ liệu đếm và tỷ lệ 0–100%')
         rec=db.scalar(select(Entry).where(Entry.year==year,Entry.week==week,Entry.agency==agency,Entry.code==code))
+        if mode=='cumulative' and not value:continue
         before_value=rec.value if rec else None
         before_note=rec.note if rec else None
         after_value=value or None
@@ -499,7 +525,7 @@ async def save_entries(request:Request,db=Depends(getdb)):
                               'Chỉnh sửa trên trang nhập liệu 52 tuần',
                               before_value,before_note,after_value,after_note)
         if not value:
-            if rec:db.delete(rec)
+            if rec and mode=='legacy':db.delete(rec)
         elif rec:
             rec.value=value;rec.note=note;rec.modified_by=u.id;rec.modified_at=datetime.now(timezone.utc)
         else:
@@ -701,9 +727,9 @@ def audit(request:Request,db=Depends(getdb)):
 def targets_page(request:Request,db=Depends(getdb)):
     u=current(request,db)
     if not u:return RedirectResponse('/dang-nhap',status_code=303)
-    if u.role!='admin':return RedirectResponse('/bang-dieu-hanh',status_code=303)
+    if u.role not in ('admin','editor','viewer'):return RedirectResponse('/bang-dieu-hanh',status_code=303)
     if u.must_change:return RedirectResponse('/tai-khoan',status_code=303)
-    return FileResponse(ROOT/'static/targets.html')
+    return FileResponse(ROOT/'static/plans33.html')
 
 @app.get('/api/targets')
 def target_data(request:Request,year:int,db=Depends(getdb)):
@@ -714,27 +740,8 @@ def target_data(request:Request,year:int,db=Depends(getdb)):
 
 @app.post('/api/targets')
 async def save_targets(request:Request,db=Depends(getdb)):
-    verify_csrf(request);u=admin(request,db);p=await request.json();year=int(p.get('year',0))
-    if year not in YEARS:raise HTTPException(422)
-    inputs=p.get('values')
-    if not isinstance(inputs,dict) or len(inputs)>100:raise HTTPException(422,'Danh sách kế hoạch không hợp lệ')
-    for code,value in inputs.items():
-        if code not in METRICS or METRICS[code]['category']!='indicator':raise HTTPException(403,'Mã kế hoạch không hợp lệ')
-        v=str(value).strip()
-        if v:
-            try:
-                from decimal import Decimal
-                n=Decimal(v.replace(',','.'))
-                if not n.is_finite() or abs(n)>10**13:raise ValueError()
-                v=str(n)
-            except:raise HTTPException(422,f'{code}: chỉ tiêu kế hoạch phải là số')
-        old=db.scalar(select(Target).where(Target.year==year,Target.code==code))
-        if not v:
-            if old:db.delete(old)
-        elif old:old.value=v
-        else:db.add(Target(year=year,code=code,value=v))
-    add_audit(db,u.username,'Cập nhật kế hoạch',str(year))
-    db.commit();return {'ok':True}
+    verify_csrf(request);admin(request,db)
+    raise HTTPException(409,'Hãy cập nhật kế hoạch tại trang Chỉ tiêu kế hoạch năm V3.3 để lưu lịch sử.')
 
 @app.get('/nhap-excel')
 def import_page(request:Request,db=Depends(getdb)):
@@ -749,12 +756,24 @@ def import_page(request:Request,db=Depends(getdb)):
 # All validation is performed against the server-side METRICS catalogue; Excel
 # workbook claims about agency, metric ownership and column labels are untrusted.
 @app.get('/api/mau-excel-don-vi')
-def agency_template(request:Request,agency:str='',db=Depends(getdb)):
+def agency_template(request:Request,agency:str='',year:int=2026,include_data:bool=False,db=Depends(getdb)):
     u=auth(request,db)
     code=managed_agency(u,agency or (u.agency if u.role!='admin' else 'VPDU'))
+    plans33.year_check(year)
     path=ROOT.parent/'agency_templates'/f'BINH_MINH_{code}_52_TUAN_2025_2030.xlsx'
     if not path.exists():raise HTTPException(404,'Chưa có biểu Excel cho đơn vị này')
-    return FileResponse(path,filename=path.name,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    targets={}
+    entries={}
+    if include_data:
+        targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()
+                 if plans33.eligible(t.code,METRICS.get(t.code)) and METRICS[t.code]['agency_code']==code}
+        entries={(e.week,e.code):e.value for e in db.scalars(select(Entry).where(Entry.year==year,Entry.agency==code)).all()}
+    try:
+        output=plans33_excel.make_workbook(path,code,year,METRICS,targets,entries,plans33.eligible)
+    except ValueError as exc:raise HTTPException(422,str(exc))
+    filename=f'BINH_MINH_{code}_{year}_V33'+('_DU_LIEU' if include_data else '_TRONG')+'.xlsx'
+    return StreamingResponse(output,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition':f'attachment; filename="{filename}"'})
 
 @app.get('/api/excel-agencies')
 def excel_agencies(request:Request,db=Depends(getdb)):
@@ -813,7 +832,8 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
     # missing newly proposed metrics. Match by code in column A, not by row:
     # adding a metric must never force agencies to retype historical weekly cells.
     allowed=dict(permitted)
-    found=set();entries=[]
+    found=set();entries=[];plan_inputs={}
+    plan_col=plans33_excel.plan_column(cells)
     row_keys=sorted(((int(k[1:]),str(v).strip()) for k,v in cells.items()
                     if re.fullmatch(r'A[1-9][0-9]*',k) and int(k[1:])>=8 and int(k[1:])<=1500),
                     key=lambda x:x[0])
@@ -831,6 +851,14 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
         if metric in found:raise HTTPException(422,f'Mã {metric} xuất hiện nhiều lần trong file')
         found.add(metric)
         meta=allowed[metric]
+        if plan_col:
+            addr=f'{plan_col}{row}'
+            if addr in cells.get('__FORMULAS__',[]):raise HTTPException(422,f'{metric}: không nhập công thức vào kế hoạch')
+            raw_plan=cells.get(addr)
+            if raw_plan is not None and str(raw_plan).strip():
+                if not plans33.eligible(metric,meta):raise HTTPException(422,f'{metric}: không hỗ trợ kế hoạch')
+                try:plan_inputs[metric]=plans33.plan_value(raw_plan,meta.get('unit',''))
+                except ValueError:raise HTTPException(422,f'{metric}: kế hoạch không hợp lệ')
         for week in range(1,53):
             x=5+week;col=''
             while x:x,r=divmod(x-1,26);col=chr(65+r)+col
@@ -853,15 +881,29 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
     entries=[e for e in entries if e[0] in selected_weeks]
     if not found:raise HTTPException(422,'Không có mã chỉ tiêu hợp lệ trong file Excel')
     missing_codes=[m for m in allowed if m not in found]
-    if not entries:
-        raise HTTPException(422,'File chưa có dữ liệu nào trong các ô tuần')
+    if not entries and not plan_inputs:
+        raise HTTPException(422,'File chưa có số liệu tuần hoặc kế hoạch năm')
+    prior_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
+    plan_changes=[{'code':c,'old':prior_targets.get(c),'new':v} for c,v in plan_inputs.items()
+                  if prior_targets.get(c)!=v]
     old=db.scalars(select(Entry).where(Entry.year==year,Entry.agency==code)).all()
     old_map={(r.week,r.code):r for r in old}
+    from .cumulative33 import cumulative_input, convert
+    try:
+        is_cumulative=cumulative_input(cells)
+        if is_cumulative:
+            entries=convert(entries,{k:v.value for k,v in old_map.items()},allowed,selected_weeks)
+    except (ValueError,ArithmeticError) as exc:
+        raise HTTPException(422,str(exc))
     reports={r.week:r for r in db.scalars(select(Report).where(Report.year==year,Report.agency==code)).all()}
     changed=[];conflicts=[];blocked=[];unchanged=0
     for week,metric,value in entries:
         prior=old_map.get((week,metric))
-        if prior and prior.value==value:
+        same=prior is not None and prior.value==value
+        if prior is not None and not same and allowed[metric]['rule']!='TRẠNG THÁI':
+            try:same=Decimal(prior.value)==Decimal(value)
+            except InvalidOperation:pass
+        if same:
             unchanged+=1;continue
         report=reports.get(week)
         if report and report.status in ('submitted','approved') and u.role!='admin':
@@ -870,24 +912,29 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
         changed.append((week,metric,value))
     if blocked:
         raise HTTPException(409,'Các tuần đã gửi/duyệt bị khóa: '+', '.join(sorted(set(blocked))[:10])+'. Liên hệ quản trị để mở lại')
-    state={'selected_weeks':selected_weeks,'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
+    state={'input_mode':'cumulative' if is_cumulative else 'legacy_delta','cumulative_base':[(w,c,r.value) for (w,c),r in sorted(old_map.items()) if is_cumulative and c in {e[1] for e in entries}],'selected_weeks':selected_weeks,'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
                        old_map[(w,c)].note if (w,c) in old_map else None,
                        old_map[(w,c)].modified_at.isoformat() if (w,c) in old_map and old_map[(w,c)].modified_at else None)
                       for w,c,_ in entries],
-           'reports':[(w,reports[w].status if w in reports else None) for w in sorted({w for w,_,_ in entries})]}
+           'reports':[(w,reports[w].status if w in reports else None) for w in sorted({w for w,_,_ in entries})],
+           'plans':[(c,prior_targets.get(c)) for c in sorted(plan_inputs)]}
     digest=excel_preview_token(u,raw,state)
     preview={'ok':True,'agency':code,'year':year,'total_nonblank_cells':len(entries),'unchanged_cells':unchanged,
              'changed_cells':len(changed),'overwrite_cells':len(conflicts),
              'affected_weeks':sorted(set(w for w,_,_ in changed)),
              'sample_conflicts':conflicts[:8], 'preview_token':digest,
              'publication':'approved' if u.role=='admin' else 'submitted',
-             'missing_codes':len(missing_codes), 'missing_code_examples':missing_codes[:6]}
+             'missing_codes':len(missing_codes), 'missing_code_examples':missing_codes[:6],
+             'targets_changed':len(plan_changes),'target_conflicts':plan_changes,'input_mode':'cumulative' if is_cumulative else 'legacy_delta'}
     action=str(form.get('action','preview'))
     if action=='preview':return preview
     if action!='commit':raise HTTPException(422,'Thao tác không hợp lệ')
     if str(form.get('confirm',''))!='yes':raise HTTPException(422,'Chưa xác nhận nạp dữ liệu')
     require_preview_token(form,digest)
-    if not changed:return {**preview,'message':'File không có số liệu mới; dữ liệu đã có được giữ nguyên.'}
+    if not changed and not plan_changes:return {**preview,'message':'File không có số liệu mới; dữ liệu đã có được giữ nguyên.'}
+    if plan_changes and str(form.get('confirm_plans',''))!='yes':raise HTTPException(422,'Cần xác nhận cập nhật kế hoạch năm')
+    for change in plan_changes:
+        plans33.apply_target(db,u,year,change['code'],change['new'],change['old'])
     now=datetime.now(timezone.utc)
     for week,metric,value in changed:
         prior=old_map.get((week,metric))
@@ -913,8 +960,11 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
             report.status='submitted';report.reviewed_by=None;report.reviewed_at=None
         report.submitted_at=now;report.note='Nạp Excel đơn vị'
     add_audit(db,u.username,'Nạp Excel đơn vị',f'{code} {year}, file {file.filename[:60]}, {len(changed)} ô, {len(set(w for w,_,_ in changed))} tuần, ghi đè {len(conflicts)}')
-    db.commit()
-    return {**preview,'message':('Đã nạp và công bố số liệu' if u.role=='admin' else 'Đã nạp thành công; đang chờ Văn phòng duyệt')}
+    try:db.commit()
+    except IntegrityError:
+        db.rollback();raise HTTPException(409,'Dữ liệu vừa thay đổi, kiểm tra lại file')
+    message=('Đã cập nhật kế hoạch năm' if not changed else 'Đã nạp và công bố số liệu' if u.role=='admin' else 'Đã nạp số liệu; đang chờ Văn phòng duyệt')
+    return {**preview,'message':message}
 
 @app.post('/api/import-xlsx')
 async def import_xlsx(request:Request,db=Depends(getdb)):
@@ -926,11 +976,14 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     try:book=read_xlsx(raw)
     except Exception as ex:raise HTTPException(422,str(ex))
     is_v3='TONG_HOP_QUAN_TRI' in book
+    is_cumulative=False
     if is_v3:
-        from .v3_helpers import aggregate_rows
-        year,all_entries=aggregate_rows(book['TONG_HOP_QUAN_TRI'])
+        from .v3_helpers import aggregate_rows, aggregate_targets, aggregate_mode
+        sheet=book['TONG_HOP_QUAN_TRI']
+        year,all_entries=aggregate_rows(sheet)
+        is_cumulative=aggregate_mode(sheet)
         selected_weeks=v21_import_weeks(form)
-        week=max(selected_weeks);targets=[]
+        week=max(selected_weeks);targets=aggregate_targets(sheet)
     else:
         base=book.get('Chỉ tiêu cơ bản') or {}
         if not base:raise HTTPException(422,'Không tìm thấy sheet Chỉ tiêu cơ bản')
@@ -981,7 +1034,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
     # Admin-only aggregate upload: preview then explicit confirm; the admin's
     # successful commit publishes immediately, whereas editor uploads still wait.
     all_entries=[e for e in all_entries if e[1] in selected_weeks and str(e[3]).strip()!='']
-    if is_v3 and not all_entries:raise HTTPException(422,'Không có dữ liệu trong kỳ đã chọn')
+    if is_v3 and not all_entries and not targets:raise HTTPException(422,'Không có dữ liệu trong kỳ đã chọn')
     groups={(a,w) for a,w,_,_ in all_entries}
     from decimal import Decimal
     validated=[]
@@ -1005,12 +1058,34 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
         validated.append((agency,w,code,txt))
     existing=db.scalars(select(Entry).where(Entry.year==year)).all()
     old_map={(e.agency,e.week,e.code):e for e in existing}
-    changes=[(a,w,c,v) for a,w,c,v in validated if (a,w,c) not in old_map or old_map[(a,w,c)].value!=v]
+    if is_cumulative:
+        from .cumulative33 import convert
+        converted=[]
+        try:
+            for agency in sorted({a for a,_,_,_ in validated}):
+                rows=convert([(w,c,v) for a,w,c,v in validated if a==agency],
+                             {(w,c):e.value for (a,w,c),e in old_map.items() if a==agency},
+                             METRICS,selected_weeks)
+                converted.extend((agency,w,c,v) for w,c,v in rows)
+        except (ValueError,ArithmeticError) as exc:raise HTTPException(422,str(exc))
+        validated=converted
+    def differs(a,w,c,v):
+        old=old_map.get((a,w,c))
+        if old is None:return True
+        if METRICS[c]['rule']=='TRẠNG THÁI':return old.value!=v
+        try:return Decimal(old.value)!=Decimal(v)
+        except ArithmeticError:return old.value!=v
+    changes=[(a,w,c,v) for a,w,c,v in validated if differs(a,w,c,v)]
     overwrites=[(a,w,c) for a,w,c,v in changes if (a,w,c) in old_map]
     existing_targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()}
     target_changes=[(code,txt) for code,txt in targets if str(txt).strip() and existing_targets.get(code)!=str(txt).strip()]
+    for code,txt in target_changes:
+        m=METRICS.get(code)
+        if not plans33.eligible(code,m):raise HTTPException(422,f'{code}: chỉ tiêu không hỗ trợ kế hoạch')
+        try:plans33.plan_value(txt,m.get('unit',''))
+        except ValueError:raise HTTPException(422,f'{code}: kế hoạch không hợp lệ')
     action=str(form.get('action','preview'))
-    state={'selected_weeks':selected_weeks,'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
+    state={'input_mode':'cumulative' if is_cumulative else 'legacy','cumulative_base':[(a,w,c,e.value) for (a,w,c),e in sorted(old_map.items()) if is_cumulative and (a,c) in {(x[0],x[2]) for x in validated}],'selected_weeks':selected_weeks,'entries':[(a,w,c,old_map[(a,w,c)].value if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].note if (a,w,c) in old_map else None,
                        old_map[(a,w,c)].modified_at.isoformat() if (a,w,c) in old_map and old_map[(a,w,c)].modified_at else None)
                       for a,w,c,_ in validated],
@@ -1034,11 +1109,7 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
             old.value=txt;old.modified_by=u.id;old.modified_at=datetime.now(timezone.utc)
         else:db.add(Entry(year=year,week=w,agency=agency,code=code,value=txt,note=new_note,modified_by=u.id))
     for code,txt in target_changes:
-        try:value=str(Decimal(str(txt)))
-        except:raise HTTPException(422,f'{code}: chỉ tiêu kế hoạch không hợp lệ')
-        t=db.scalar(select(Target).where(Target.year==year,Target.code==code))
-        if t:t.value=value
-        else:db.add(Target(year=year,code=code,value=value))
+        plans33.apply_target(db,u,year,code,txt,existing_targets.get(code))
     now=datetime.now(timezone.utc)
     # All periods with values in the confirmed import are made public by admin.
     for agency,w in groups:
@@ -1049,7 +1120,9 @@ async def import_xlsx(request:Request,db=Depends(getdb)):
         report.status='approved';report.submitted_at=now;report.reviewed_at=now;report.reviewed_by=u.id
         report.note='Quản trị nạp và công bố từ Excel tổng hợp'
     add_audit(db,u.username,'Quản trị nạp/công bố Excel tổng hợp',f'{year}: {len(changes)} ô thay đổi, {len(groups)} kỳ/đơn vị, {len(overwrites)} ô ghi đè, {len(target_changes)} chỉ tiêu kế hoạch')
-    db.commit()
+    try:db.commit()
+    except IntegrityError:
+        db.rollback();raise HTTPException(409,'Dữ liệu vừa thay đổi, kiểm tra lại file')
     return {**preview,'message':f'Đã cập nhật và công bố {len(changes)} ô; {len(groups)} kỳ/đơn vị được duyệt trên Dashboard.'}
 
 
@@ -1462,3 +1535,12 @@ from . import calendar_routes
 from . import calendar_extra
 
 from . import tasks32
+
+from . import plans33
+from . import plans33_excel
+
+from . import reminders33
+
+from . import report_monitor33
+
+from . import party_goals33

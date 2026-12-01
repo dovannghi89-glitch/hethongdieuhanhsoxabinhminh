@@ -10,8 +10,24 @@
  const r=await fetch('/api/excel-agencies',{credentials:'same-origin'});if(!r.ok)throw Error('Không tải được danh mục đơn vị');
  const info=await r.json(),choice=document.querySelector('#agency');
  for(const a of info.agencies){let op=document.createElement('option');op.value=a.code;op.textContent=a.name;choice.appendChild(op)}
- choice.onchange=()=>document.querySelector('#template').href='/api/mau-excel-don-vi?agency='+encodeURIComponent(choice.value);
- choice.onchange();
+ const templateYear=document.querySelector('#template-year');
+ const vnYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()));
+ templateYear.innerHTML=years(Math.max(2025,Math.min(2030,vnYear)));
+ function updateDownload(){
+   const url='/api/mau-excel-don-vi?agency='+encodeURIComponent(choice.value)+'&year='+encodeURIComponent(templateYear.value);
+   document.querySelector('#template').href=url+'&include_data=false';
+   document.querySelector('#template-data').href=url+'&include_data=true';
+ }
+ choice.onchange=updateDownload;templateYear.onchange=updateDownload;updateDownload();
+ if(SESSION.role==='admin'){
+   const ay=document.querySelector('#aggregate-year');ay.innerHTML=years(Math.max(2025,Math.min(2030,vnYear)));
+   const updateAggregate=()=>{
+     const url='/api/v3/aggregate-template?year='+encodeURIComponent(ay.value);
+     document.querySelector('#aggregate-blank').href=url+'&include_data=false';
+     document.querySelector('#aggregate-data').href=url+'&include_data=true';
+   };
+   ay.onchange=updateAggregate;updateAggregate();
+ }
  document.querySelector('#upload-agency').onsubmit=async ev=>{
   ev.preventDefault(); const file=document.querySelector('#agency-file').files[0];if(!file)return;
   if(file.size>10*1024*1024){msg('Tệp Excel lớn hơn 10 MB',true);return}
@@ -22,12 +38,17 @@
    let data=await res.json();if(!res.ok)throw Error(data.detail||'Không đọc được Excel');
    msg(`Đơn vị ${data.agency} – năm ${data.year}: ${data.changed_cells} ô mới/thay đổi, ${data.unchanged_cells} ô đã có giữ nguyên, ${data.affected_weeks.length} tuần cần cập nhật. Có ${data.overwrite_cells} ô sẽ thay giá trị cũ.`);
    let area=document.querySelector('#preview');area.replaceChildren();
-   if(!data.changed_cells){area.textContent='Không có thay đổi để nạp.';return}
-   let confirm=document.createElement('button');confirm.className='btn gold';confirm.textContent='XÁC NHẬN NẠP '+data.changed_cells+' Ô DỮ LIỆU';
+   if(!data.changed_cells&&!data.targets_changed){area.textContent='Không có thay đổi để nạp.';return}
+   if(data.targets_changed){
+     const p=document.createElement('p');p.textContent=data.targets_changed+' chỉ tiêu kế hoạch năm sẽ cập nhật (áp dụng cho cả năm, không phụ thuộc kỳ lọc).';area.append(p);
+     const ul=document.createElement('ul');for(const t of data.target_conflicts||[]){const li=document.createElement('li');li.textContent=t.code+': '+(t.old??'Chưa có')+' → '+t.new;ul.append(li)}area.append(ul);
+   }
+   let confirm=document.createElement('button');confirm.className='btn gold';confirm.textContent='XÁC NHẬN NẠP '+data.changed_cells+' Ô DỮ LIỆU VÀ '+(data.targets_changed||0)+' KẾ HOẠCH';
    area.appendChild(confirm);
    confirm.onclick=async()=>{
     if(data.overwrite_cells&&!window.confirm(`Có ${data.overwrite_cells} ô đã lưu sẽ được thay đổi. Anh/chị xác nhận?`))return;
-    let send=new FormData();appendScope(send,selectedScope);send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
+    if(data.targets_changed&&!window.confirm('Xác nhận thay đổi '+data.targets_changed+' chỉ tiêu kế hoạch năm?'))return;
+    let send=new FormData();if(data.targets_changed)send.append('confirm_plans','yes');appendScope(send,selectedScope);send.append('file',file);send.append('action','commit');send.append('confirm','yes');send.append('preview_token',data.preview_token);
     confirm.disabled=true;
     try{let response=await fetch('/api/import-don-vi',{method:'POST',headers:{'X-CSRF-Token':SESSION.csrf},body:send,credentials:'same-origin'});let j=await response.json();if(!response.ok)throw Error(j.detail||'Nạp lỗi');msg(j.message+' – '+j.changed_cells+' ô; '+j.affected_weeks.length+' tuần.');area.replaceChildren();}
     catch(e){msg(e.message,true)}finally{confirm.disabled=false}

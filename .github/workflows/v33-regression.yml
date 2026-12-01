@@ -1,0 +1,43 @@
+name: V3.3 regression
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  v33:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt httpx httpx2
+      - run: python -m compileall -q app
+      - run: PYTHONPATH=. python tests/test_v33_excel.py
+      - run: PYTHONPATH=. python tests/test_v33_integration.py
+      - run: node --check app/static/plans33.js && node --check app/static/reminders33.js && node --check app/static/import.js && node --check app/static/board.js && node --check app/static/online.js && node --check app/static/report_monitor33.js && node --check app/static/party_goals33.js
+  postgres-v33:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: v33test
+          POSTGRES_PASSWORD: ci_test_only
+          POSTGRES_DB: v33test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U v33test -d v33test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt httpx httpx2
+      - run: PYTHONPATH=. V33_TEST_POSTGRES=1 python tests/test_v33_integration.py
