@@ -105,7 +105,7 @@ class PresentationSetting(Base):
     config=Column(Text,nullable=False)
     updated_at=Column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc),nullable=False)
 
-PRESENTATION_SLIDES=('overview','party','economy','social','security','weekly','alerts','calendar')
+PRESENTATION_SLIDES=('overview','party','economy','social','security','weekly','alerts','calendar','tasks32')
 PRESENTATION_DEFAULT={
     'enabled':True,'interval':30,'loop':True,'showClock':True,
     'showPeriod':True,'slides':list(PRESENTATION_SLIDES)
