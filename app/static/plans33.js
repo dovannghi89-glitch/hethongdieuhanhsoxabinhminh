@@ -64,5 +64,37 @@
    summary();filter();
  }
  const reload=()=>load().catch(e=>{$('plan-summary').textContent='Chưa tải được dữ liệu';msg(e.message,true)});
- y.onchange=reload;a.onchange=reload;w.onchange=reload;$('load').onclick=reload;f.oninput=filter;await reload();
+ const cy=$('compare-year'),cr=$('compare-rows'),cn=$('compare-note'),cb=$('compare-load');
+ cy.innerHTML=years(Number(y.value)>2025?Number(y.value)-1:2026);
+ let compareGeneration=0;
+ function clearComparison(){
+   ++compareGeneration;cr.replaceChildren();cn.textContent='Chọn năm đối chiếu và bấm So sánh cùng kỳ.';
+   cb.disabled=false;
+ }
+ function updateCompareYears(){
+   const old=cy.value;
+   cy.replaceChildren(...[2025,2026,2027,2028,2029,2030].filter(n=>n!==Number(y.value)).map(n=>new Option(String(n),String(n))));
+   cy.value=[...cy.options].some(o=>o.value===old)?old:String(Number(y.value)>2025?Number(y.value)-1:2026);
+ }
+ async function compare(){
+   const g=++compareGeneration,year=Number(y.value),week=Number(w.value),other=Number(cy.value),agency=a.value;
+   cr.replaceChildren();cn.textContent='Đang tải...';cb.disabled=true;
+   try{
+     const data=await req('/api/v33/plans/compare?year='+year+'&compare_year='+other+'&week='+week+'&agency='+encodeURIComponent(agency));
+     if(g!==compareGeneration)return;
+     for(const r of data.rows){
+       const tr=cr.insertRow();
+       td(tr,r.code+' – '+r.name+' ('+r.unit+') · '+(names[r.agency]||r.agency));
+       td(tr,fmt(r.current));td(tr,fmt(r.previous));
+       td(tr,fmt(r.delta)+(r.delta!=null&&r.unit==='%'?' điểm %':''));
+       td(tr,r.rate==null?'—':fmt(r.rate)+'%');
+       td(tr,(r.coverage_warning?'Cần kiểm tra: ':'')+year+' '+r.current_approved_weeks+'/'+week+' tuần duyệt; '+other+' '+r.previous_approved_weeks+'/'+week+' tuần duyệt; kỳ gần nhất '+(r.current_last_week??'—')+' / '+(r.previous_last_week??'—'));
+     }
+     cn.textContent='Năm '+year+' so với '+other+' – đến tuần '+week+'. '+data.note;
+   }catch(e){if(g===compareGeneration)cn.textContent=e.message}
+   finally{if(g===compareGeneration)cb.disabled=false}
+ }
+ updateCompareYears();clearComparison();
+ cy.onchange=clearComparison;cb.onclick=compare;
+ y.onchange=()=>{updateCompareYears();clearComparison();reload()};a.onchange=w.onchange=()=>{clearComparison();reload()};$('load').onclick=()=>{clearComparison();reload()};f.oninput=filter;await reload();
 })().catch(e=>msg(e.message,true));
