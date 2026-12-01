@@ -66,5 +66,29 @@ def run():
     assert load_workbook(io.BytesIO(x.content)).active.max_row==8
     x=c.get('/api/v32/tasks/export'+q+'&fmt=docx');assert x.status_code==200
     assert Document(io.BytesIO(x.content)).paragraphs
-    print('PASS V3.2 upload, five agencies, permissions, six deadline states, carry, dedup, snapshots and exports')
+    # Valid extension, invalid extension, original deadline protection, completion retention.
+    extended=rows[1].copy();extended[8]=dt(14);extended[11]='Gia hạn theo chỉ đạo kiểm thử'
+    invalid=extended.copy();invalid[11]=''
+    assert up(c,h,book([invalid])).status_code==422
+    invalid=extended.copy();invalid[8]=dt(-1)
+    assert up(c,h,book([invalid])).status_code==422
+    invalid=extended.copy();invalid[7]=dt(1)
+    assert up(c,h,book([invalid])).status_code==422
+    raw=book([extended]);p=up(c,h,raw)
+    assert p.status_code==200 and p.json()['updated']==1 and p.json()['retained']==6
+    assert up(c,h,raw,'commit',p.json()['token']).status_code==200
+    current=c.get('/api/v32/tasks'+q).json()
+    item=next(p for p in current['rows'] if p['code']=='NV02')
+    assert item['status']=='Trong hạn' and item['due']==dt(0) and item['extended']==dt(14)
+    assert next(p for p in c.get('/api/v32/tasks'+q+'&snapshot=true').json()['rows'] if p['code']=='NV02')['status']=='Đến hạn'
+    assert up(c,h,book([rows[2]])).status_code==422
+    # A new task can be imported alongside a changed task without dropping existing tasks.
+    new=row('NV08','Văn phòng Đảng ủy',10)
+    raw=book([extended,new]);p=up(c,h,raw)
+    assert p.status_code==200 and p.json()['new']==1 and p.json()['unchanged']==1 and p.json()['retained']==6
+    assert up(c,h,raw,'commit',p.json()['token']).status_code==200
+    assert len(c.get('/api/v32/tasks'+q).json()['rows'])==8
+    assert len(v.get('/api/v32/tasks'+q).json()['rows'])==8
+    assert len(e.get('/api/v32/tasks'+q).json()['rows'])==2
+    print('PASS V3.2 seven deadline states, extensions, immutable original deadline, retained tasks, new tasks, permissions, snapshots and exports')
 if __name__=='__main__':run()
