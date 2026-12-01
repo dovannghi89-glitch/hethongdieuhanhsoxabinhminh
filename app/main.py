@@ -1495,3 +1495,5 @@ from . import plans33_excel
 from . import reminders33
 
 from . import report_monitor33
+
+from . import party_goals33
