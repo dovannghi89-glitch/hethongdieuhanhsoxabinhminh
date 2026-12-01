@@ -100,5 +100,13 @@ def run():
     assert len(c.get('/api/v32/tasks'+q).json()['rows'])==8
     assert len(v.get('/api/v32/tasks'+q).json()['rows'])==8
     assert len(e.get('/api/v32/tasks'+q).json()['rows'])==2
+    hist=c.get('/api/v32/tasks/history?code=NV02')
+    assert hist.status_code==200
+    rev=hist.json()['revisions']
+    assert len(rev)==2 and rev[0]['before']['extended']=='' and rev[0]['after']['extended']==dt(14)
+    assert rev[0]['actor']=='administrator' and rev[1]['before'] is None
+    assert e.get('/api/v32/tasks/history?code=NV02').status_code==403
+    assert v.get('/api/v32/tasks/history?code=NV02').status_code==403
+    assert c.get('/api/v32/tasks/history?code=UNKNOWN').status_code==404
     print('PASS V3.2 seven deadline states, extensions, immutable original deadline, retained tasks, new tasks, permissions, snapshots and exports')
 if __name__=='__main__':run()
