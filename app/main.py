@@ -1480,3 +1480,5 @@ from . import tasks32
 
 from . import plans33
 from . import plans33_excel
+
+from . import reminders33
