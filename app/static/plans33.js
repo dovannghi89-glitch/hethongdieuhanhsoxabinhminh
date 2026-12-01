@@ -1,44 +1,65 @@
 (async()=>{
  await identify();
- const $=id=>document.getElementById(id),y=$('year'),a=$('agency'),f=$('filter'),tbody=$('rows');
+ const $=id=>document.getElementById(id),y=$('year'),a=$('agency'),w=$('week'),f=$('filter'),tbody=$('rows');
  const vnYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()));
  y.innerHTML=years(Math.min(2030,Math.max(2025,vnYear)));
+ w.innerHTML=weeks();w.value='52';
  const list=await req('/api/excel-agencies');
  if(SESSION.role==='admin')a.add(new Option('Tất cả cơ quan',''));
  for(const unit of list.agencies)a.add(new Option(unit.name,unit.code));
  a.disabled=SESSION.role!=='admin';
- let generation=0,busy=false;
+ const names=Object.fromEntries(list.agencies.map(x=>[x.code,x.name]));
+ const labels={no_plan:'Chưa có kế hoạch',missing:'Chưa có số liệu',met:'Đạt mục tiêu',exceeded:'Vượt kế hoạch',not_met:'Chưa đạt mục tiêu',unclassified:'Chưa xác định chiều đánh giá',invalid:'Cần kiểm tra số liệu'};
+ let generation=0,busy=false,loadedRows=[];
+ const fmt=v=>v==null?'—':Number.isFinite(Number(v))?Number(v).toLocaleString('vi-VN',{maximumFractionDigits:4}):String(v);
  const td=(tr,value)=>{let c=tr.insertCell();c.textContent=value??'—';return c};
+ const url=(year,agency,week)=>'/api/v33/plans?year='+year+'&agency='+encodeURIComponent(agency)+'&week='+week;
+ function summary(){
+   const rows=loadedRows.filter(r=>r.target!=null),met=rows.filter(r=>['met','exceeded'].includes(r.status)).length;
+   $('plan-summary').textContent='Có kế hoạch: '+rows.length+' · Đạt/vượt: '+met+' · Chưa đạt: '+rows.filter(r=>r.status==='not_met').length+' · Chưa đủ cơ sở đánh giá: '+rows.filter(r=>!['met','exceeded','not_met'].includes(r.status)).length+' · Chưa có kế hoạch: '+(loadedRows.length-rows.length);
+ }
  function filter(){const q=f.value.trim().toLocaleLowerCase('vi');for(const tr of tbody.rows)tr.hidden=!tr.dataset.search.includes(q)}
+ function paint(r,cells){
+   cells.saved.textContent=fmt(r.target);
+   cells.actual.textContent=fmt(r.actual);
+   cells.percent.textContent=r.percent==null?'—':fmt(r.percent)+'%';
+   cells.remaining.textContent=r.remaining==null?'—':fmt(r.remaining)+(r.direction==='lower'?' vượt ngưỡng':'');
+   cells.status.textContent=labels[r.status]||'Chưa đánh giá';
+   cells.status.style.color=['met','exceeded'].includes(r.status)?'#166534':r.status==='not_met'?'#92400e':'';
+   cells.last.textContent=r.last_week==null?'—':'Tuần '+r.last_week;
+   cells.last.title='Số tuần cơ quan đã duyệt trong phạm vi chọn: '+r.approved_weeks;
+ }
  async function load(){
-   const g=++generation,year=Number(y.value),agency=a.value;
-   tbody.replaceChildren();
-   const data=await req('/api/v33/plans?year='+year+'&agency='+encodeURIComponent(agency));
+   const g=++generation,year=Number(y.value),agency=a.value,week=Number(w.value);
+   tbody.replaceChildren();$('plan-summary').textContent='Đang tải...';loadedRows=[];
+   const data=await req(url(year,agency,week));
    if(g!==generation)return;
+   loadedRows=data.rows;
    for(const r of data.rows){
-     const tr=tbody.insertRow();tr.dataset.search=(r.code+' '+r.name+' '+r.agency).toLocaleLowerCase('vi');
-     td(tr,r.code+' – '+r.name+' ('+r.unit+')');
-     const saved=td(tr,r.target);
+     const tr=tbody.insertRow();tr.dataset.search=(r.code+' '+r.name+' '+r.agency+' '+(names[r.agency]||'')).toLocaleLowerCase('vi');
+     const name=td(tr,r.code+' – '+r.name+' ('+r.unit+')');
+     if(!agency){const small=document.createElement('small');small.style.display='block';small.textContent=names[r.agency]||r.agency;name.append(small)}
+     const cells={};for(const k of ['saved','actual','percent','remaining','status','last'])cells[k]=td(tr,'—');paint(r,cells);
      let expected=r.target;
      const input=document.createElement('input');input.value=r.target??'';input.inputMode='decimal';input.setAttribute('aria-label',r.name+' kế hoạch');tr.insertCell().append(input);
      const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Lưu';tr.insertCell().append(button);
      button.onclick=async()=>{
-       if(busy||g!==generation||year!==Number(y.value)||agency!==a.value)return;
+       if(busy||g!==generation||year!==Number(y.value)||agency!==a.value||week!==Number(w.value))return;
        if(!input.value.trim()){msg('Ô trống không xóa kế hoạch đã lưu.');return}
        if(!confirm('Cập nhật kế hoạch '+r.name+': '+(expected??'Chưa có')+' → '+input.value+'?'))return;
-       busy=true;button.disabled=true;input.disabled=true;y.disabled=true;a.disabled=true;$('load').disabled=true;
+       busy=true;button.disabled=true;input.disabled=true;y.disabled=true;a.disabled=true;w.disabled=true;$('load').disabled=true;
        try{
          await req('/api/v33/plans','POST',{year,code:r.code,expected,value:input.value,confirm:true});
-         const fresh=await req('/api/v33/plans?year='+year+'&agency='+encodeURIComponent(agency));
+         const fresh=await req(url(year,agency,week));
          const row=fresh.rows.find(x=>x.code===r.code);
          if(!row)throw Error('Không tìm thấy chỉ tiêu sau cập nhật');
-         expected=row.target;saved.textContent=expected??'—';input.value=expected??'';msg('Đã cập nhật: '+r.name);
+         expected=row.target;input.value=expected??'';paint(row,cells);loadedRows=loadedRows.map(x=>x.code===row.code?row:x);summary();msg('Đã cập nhật: '+r.name);
        }catch(e){msg(e.message,true)}
-       finally{busy=false;button.disabled=false;input.disabled=false;y.disabled=false;a.disabled=SESSION.role!=='admin';$('load').disabled=false}
+       finally{busy=false;button.disabled=false;input.disabled=false;y.disabled=false;a.disabled=SESSION.role!=='admin';w.disabled=false;$('load').disabled=false}
      };
    }
-   filter();
+   summary();filter();
  }
- const reload=()=>load().catch(e=>msg(e.message,true));
- y.onchange=reload;a.onchange=reload;$('load').onclick=reload;f.oninput=filter;await load();
+ const reload=()=>load().catch(e=>{$('plan-summary').textContent='Chưa tải được dữ liệu';msg(e.message,true)});
+ y.onchange=reload;a.onchange=reload;w.onchange=reload;$('load').onclick=reload;f.oninput=filter;await reload();
 })().catch(e=>msg(e.message,true));
