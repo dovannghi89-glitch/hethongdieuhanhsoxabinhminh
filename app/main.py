@@ -200,6 +200,11 @@ app.add_middleware(TrustedHostMiddleware,allowed_hosts=HOSTS)
 app.add_middleware(SessionMiddleware,secret_key=SESSION_KEY,session_cookie='binhminh_session',same_site='lax',https_only=PRODUCTION,max_age=12*3600)
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 
+@app.get('/favicon.ico',include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT/'static/co_dang.png',media_type='image/png',headers={'Cache-Control':'public, max-age=86400'})
+
+
 @app.middleware('http')
 async def response_security(request,call_next):
     response=await call_next(request)
