@@ -120,6 +120,20 @@ def run():
     commit(a,ah,agg_import,raw)
     row=next(r for r in ok(a.get(plans+q))['rows'] if r['code']=='CT003')
     assert row['target']=='31' and row['actual']=='8',row
+    assert ok(v.get(plans+q))['can_edit'] is False
+    assert len(ok(v.get(plans+q))['agencies'])==17
+    assert b.get(plans+'/export'+q+'&agency=KINHTE').status_code==403
+    for client in (a,b,v):
+        response=client.get(plans+'/export'+q+'&agency=BXDD&fmt=xlsx')
+        assert response.status_code==200,response.text
+        sheet=load_workbook(io.BytesIO(response.content)).active
+        row=next(r for r in sheet.iter_rows(min_row=6,values_only=True) if r[2]=='CT003')
+        assert row[5]==31 and row[6]==8,row
+        assert all(r[1]=='Ban Xây dựng Đảng' or r[2] in {x['code'] for x in ok(b.get(plans+q))['rows']} for r in sheet.iter_rows(min_row=6,values_only=True))
+        from docx import Document
+        response=client.get(plans+'/export'+q+'&agency=BXDD&fmt=docx')
+        assert response.status_code==200,response.text
+        assert any(row.cells[2].text=='CT003' for row in Document(io.BytesIO(response.content)).tables[0].rows)
     print('PASS V3.3 Excel agency and aggregate download/edit/preview/commit round trips')
     print('PASS synthetic V3.3 role checks, targets, report tracking, party allocation, reminder lifecycle and scoped export')
 if __name__=='__main__':run()
