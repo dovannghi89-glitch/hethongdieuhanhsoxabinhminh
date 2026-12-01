@@ -106,3 +106,70 @@ async def change_plan(request:Request,db=Depends(getdb)):
     except IntegrityError:
         db.rollback();raise HTTPException(409,'Dữ liệu vừa thay đổi, tải lại')
     return dict(ok=True,changed=changed)
+
+
+PLAN_LABELS={'no_plan':'Chưa có kế hoạch','missing':'Chưa có số liệu','met':'Đạt mục tiêu','exceeded':'Vượt kế hoạch','not_met':'Chưa đạt mục tiêu','unclassified':'Chưa xác định chiều đánh giá','invalid':'Cần kiểm tra số liệu'}
+
+@app.get('/api/v33/plans/export')
+def export_plans(request:Request,year:int,week:int=52,agency:str='',fmt:str='xlsx',db=Depends(getdb)):
+    from io import BytesIO
+    from fastapi.responses import StreamingResponse
+    from datetime import timedelta
+    if fmt not in ('xlsx','docx'):raise HTTPException(422,'Định dạng không hợp lệ')
+    data=plans(request,year,agency,week,db)
+    rows=data['rows']
+    scope_name=AGENCY_NAME.get(agency) if agency else (data['agencies'][0]['name'] if len(data['agencies'])==1 else 'Toàn xã')
+    timestamp=(datetime.now(timezone.utc)+timedelta(hours=7)).strftime('%d/%m/%Y %H:%M')
+    title='BẢNG TỔNG HỢP KẾT QUẢ THỰC HIỆN CHỈ TIÊU KẾ HOẠCH NĂM'
+    subtitle=f'Năm {year} – đến tuần {week:02d} – {scope_name}'
+    note='Chỉ tính số liệu đã duyệt. Kế hoạch hiện hành, không phải bản chốt lịch sử. Ô trống là chưa có dữ liệu hoặc không áp dụng, không phải 0. Chưa đạt mục tiêu năm không đồng nghĩa quá hạn. Số liệu phát sinh là tổng các tuần đã duyệt; thiếu tuần có thể làm kết quả chưa đầy đủ.'
+    headers=['STT','Cơ quan','Mã','Chỉ tiêu','ĐVT','Kế hoạch năm','Thực hiện','Tỷ lệ đạt (%)','Còn thiếu/vượt ngưỡng','Đánh giá','Tuần gần nhất','Số tuần đã duyệt']
+    def numeric(v):
+        if v is None:return None
+        try:return float(number(v))
+        except (ValueError,TypeError,ArithmeticError):return str(v)
+    def values(i,r):
+        return [i,AGENCY_NAME.get(r['agency'],r['agency']),r['code'],r['name'],r['unit'],numeric(r['target']),numeric(r['actual']),numeric(r['percent']),numeric(r['remaining']),PLAN_LABELS.get(r['status'],r['status']),r['last_week'],r['approved_weeks']]
+    out=BytesIO()
+    if fmt=='xlsx':
+        from openpyxl import Workbook
+        from openpyxl.styles import Font,PatternFill,Alignment
+        from openpyxl.utils import get_column_letter
+        wb=Workbook();ws=wb.active;ws.title='KE_HOACH_NAM'
+        for line in [title,subtitle,'Trích xuất: '+timestamp,note]:
+            ws.append([line]);ws.merge_cells(start_row=ws.max_row,start_column=1,end_row=ws.max_row,end_column=12)
+        ws['A1'].font=Font(name='Times New Roman',size=14,bold=True)
+        ws['A4'].alignment=Alignment(wrap_text=True);ws.row_dimensions[4].height=44
+        ws.append(headers)
+        for c in ws[5]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='334155');c.alignment=Alignment(wrap_text=True,vertical='center')
+        for i,r in enumerate(rows,1):
+            ws.append(values(i,r))
+            for c in ws[ws.max_row]:
+                if isinstance(c.value,str):c.data_type='s'
+                c.alignment=Alignment(vertical='top',wrap_text=True)
+        for i,width in enumerate([7,28,17,48,12,16,16,16,20,30,15,16],1):ws.column_dimensions[get_column_letter(i)].width=width
+        ws.freeze_panes='F6';ws.auto_filter.ref=f'A5:L{ws.max_row}'
+        ws.print_title_rows='1:5';ws.sheet_properties.pageSetUpPr.fitToPage=True;ws.page_setup.orientation='landscape';ws.page_setup.paperSize=ws.PAPERSIZE_A4;ws.page_setup.fitToWidth=1;ws.page_setup.fitToHeight=0
+        wb.save(out);media='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    else:
+        from docx import Document
+        from docx.shared import Cm,Pt
+        from docx.enum.section import WD_ORIENT
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.oxml import OxmlElement
+        d=Document();sec=d.sections[0];sec.orientation=WD_ORIENT.LANDSCAPE;sec.page_width=Cm(29.7);sec.page_height=Cm(21);sec.left_margin=Cm(1.5);sec.right_margin=Cm(1.5);sec.top_margin=Cm(1.5);sec.bottom_margin=Cm(1.5)
+        style=d.styles['Normal'];style.font.name='Times New Roman';style.font.size=Pt(11)
+        p=d.add_paragraph('ĐẢNG ỦY XÃ BÌNH MINH');p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+        p=d.add_paragraph();p.alignment=WD_ALIGN_PARAGRAPH.CENTER;p.add_run(title).bold=True
+        p=d.add_paragraph(subtitle);p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+        d.add_paragraph('Trích xuất: '+timestamp);d.add_paragraph(note)
+        t=d.add_table(rows=1,cols=12);t.style='Table Grid'
+        for c,h in zip(t.rows[0].cells,headers):c.text=h
+        t.rows[0]._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
+        for i,r in enumerate(rows,1):
+            cells=t.add_row().cells
+            for c,v in zip(cells,values(i,r)):c.text='' if v is None else (format(v,'.12g') if isinstance(v,float) else str(v))
+        d.add_paragraph('Tài liệu trích xuất phục vụ tổng hợp; chưa thay thế văn bản báo cáo được ký ban hành.')
+        d.save(out);media='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    out.seek(0)
+    return StreamingResponse(out,media_type=media,headers={'Content-Disposition':f'attachment; filename="BINH_MINH_KE_HOACH_{year}_T{week:02d}.{fmt}"','Cache-Control':'no-store'})
