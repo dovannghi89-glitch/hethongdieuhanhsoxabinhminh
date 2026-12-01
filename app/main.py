@@ -702,7 +702,7 @@ def audit(request:Request,db=Depends(getdb)):
 def targets_page(request:Request,db=Depends(getdb)):
     u=current(request,db)
     if not u:return RedirectResponse('/dang-nhap',status_code=303)
-    if u.role not in ('admin','editor'):return RedirectResponse('/bang-dieu-hanh',status_code=303)
+    if u.role not in ('admin','editor','viewer'):return RedirectResponse('/bang-dieu-hanh',status_code=303)
     if u.must_change:return RedirectResponse('/tai-khoan',status_code=303)
     return FileResponse(ROOT/'static/plans33.html')
 
