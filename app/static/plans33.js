@@ -56,7 +56,7 @@
          const fresh=await req(url(year,agency,week));
          const row=fresh.rows.find(x=>x.code===r.code);
          if(!row)throw Error('Không tìm thấy chỉ tiêu sau cập nhật');
-         expected=row.target;input.value=expected??'';paint(row,cells);loadedRows=loadedRows.map(x=>x.code===row.code?row:x);summary();msg('Đã cập nhật: '+r.name);
+         expected=row.target;input.value=expected??'';paint(row,cells);loadedRows=loadedRows.map(x=>x.code===row.code?row:x);summary();clearHistory();msg('Đã cập nhật: '+r.name);
        }catch(e){msg(e.message,true)}
        finally{busy=false;button.disabled=false;input.disabled=false;y.disabled=false;a.disabled=SESSION.role==='editor';w.disabled=false;$('load').disabled=false}
      };
@@ -94,7 +94,31 @@
    }catch(e){if(g===compareGeneration)cn.textContent=e.message}
    finally{if(g===compareGeneration)cb.disabled=false}
  }
- updateCompareYears();clearComparison();
+ const hr=$('history-rows'),hn=$('history-note'),hm=$('history-more'),hl=$('history-load');
+ let historyGeneration=0,nextHistory=null;
+ function clearHistory(){
+   ++historyGeneration;nextHistory=null;hr.replaceChildren();hm.hidden=true;hl.disabled=false;hm.disabled=false;
+   hn.textContent='Bấm Xem lịch sử để tra cứu các lần điều chỉnh.';
+ }
+ async function loadHistory(more=false){
+   if(more&&!nextHistory)return;
+   const g=++historyGeneration,year=Number(y.value),agency=a.value,cursor=more?nextHistory:0;
+   if(!more)hr.replaceChildren();
+   hl.disabled=hm.disabled=true;hn.textContent='Đang tải lịch sử...';
+   try{
+     const data=await req('/api/v33/plans/history?year='+year+'&agency='+encodeURIComponent(agency)+'&before_id='+cursor);
+     if(g!==historyGeneration)return;
+     for(const r of data.rows){
+       const tr=hr.insertRow();
+       td(tr,new Date(r.created).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}));td(tr,names[r.agency]||r.agency);
+       td(tr,r.code+' – '+r.name);td(tr,fmt(r.before));td(tr,fmt(r.after));td(tr,r.actor);
+     }
+     nextHistory=data.next_before_id;hm.hidden=!nextHistory;hn.textContent='Năm '+year+' · '+hr.rows.length+' lần điều chỉnh'+(nextHistory?' (còn dữ liệu)':'');
+   }catch(e){if(g===historyGeneration)hn.textContent=e.message}
+   finally{if(g===historyGeneration)hl.disabled=hm.disabled=false}
+ }
+ hl.onclick=()=>loadHistory();hm.onclick=()=>loadHistory(true);
+ updateCompareYears();clearComparison();clearHistory();
  cy.onchange=clearComparison;cb.onclick=compare;
- y.onchange=()=>{updateCompareYears();clearComparison();reload()};a.onchange=w.onchange=()=>{clearComparison();reload()};$('load').onclick=()=>{clearComparison();reload()};f.oninput=filter;await reload();
+ y.onchange=()=>{updateCompareYears();clearComparison();clearHistory();reload()};a.onchange=w.onchange=()=>{clearComparison();clearHistory();reload()};$('load').onclick=()=>{clearComparison();clearHistory();reload()};f.oninput=filter;await reload();
 })().catch(e=>msg(e.message,true));
