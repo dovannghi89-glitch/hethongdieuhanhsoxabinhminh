@@ -863,11 +863,22 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
                   if prior_targets.get(c)!=v]
     old=db.scalars(select(Entry).where(Entry.year==year,Entry.agency==code)).all()
     old_map={(r.week,r.code):r for r in old}
+    from .cumulative33 import cumulative_input, convert
+    try:
+        is_cumulative=cumulative_input(cells)
+        if is_cumulative:
+            entries=convert(entries,{k:v.value for k,v in old_map.items()},allowed,selected_weeks)
+    except (ValueError,ArithmeticError) as exc:
+        raise HTTPException(422,str(exc))
     reports={r.week:r for r in db.scalars(select(Report).where(Report.year==year,Report.agency==code)).all()}
     changed=[];conflicts=[];blocked=[];unchanged=0
     for week,metric,value in entries:
         prior=old_map.get((week,metric))
-        if prior and prior.value==value:
+        same=prior is not None and prior.value==value
+        if prior is not None and not same and allowed[metric]['rule']!='TRẠNG THÁI':
+            try:same=Decimal(prior.value)==Decimal(value)
+            except InvalidOperation:pass
+        if same:
             unchanged+=1;continue
         report=reports.get(week)
         if report and report.status in ('submitted','approved') and u.role!='admin':
@@ -876,7 +887,7 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
         changed.append((week,metric,value))
     if blocked:
         raise HTTPException(409,'Các tuần đã gửi/duyệt bị khóa: '+', '.join(sorted(set(blocked))[:10])+'. Liên hệ quản trị để mở lại')
-    state={'selected_weeks':selected_weeks,'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
+    state={'input_mode':'cumulative' if is_cumulative else 'legacy_delta','cumulative_base':[(w,c,r.value) for (w,c),r in sorted(old_map.items()) if is_cumulative and c in {e[1] for e in entries}],'selected_weeks':selected_weeks,'entries':[(w,c,old_map[(w,c)].value if (w,c) in old_map else None,
                        old_map[(w,c)].note if (w,c) in old_map else None,
                        old_map[(w,c)].modified_at.isoformat() if (w,c) in old_map and old_map[(w,c)].modified_at else None)
                       for w,c,_ in entries],
@@ -889,7 +900,7 @@ async def import_agency_xlsx(request:Request,db=Depends(getdb)):
              'sample_conflicts':conflicts[:8], 'preview_token':digest,
              'publication':'approved' if u.role=='admin' else 'submitted',
              'missing_codes':len(missing_codes), 'missing_code_examples':missing_codes[:6],
-             'targets_changed':len(plan_changes),'target_conflicts':plan_changes}
+             'targets_changed':len(plan_changes),'target_conflicts':plan_changes,'input_mode':'cumulative' if is_cumulative else 'legacy_delta'}
     action=str(form.get('action','preview'))
     if action=='preview':return preview
     if action!='commit':raise HTTPException(422,'Thao tác không hợp lệ')
