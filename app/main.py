@@ -731,12 +731,24 @@ def import_page(request:Request,db=Depends(getdb)):
 # All validation is performed against the server-side METRICS catalogue; Excel
 # workbook claims about agency, metric ownership and column labels are untrusted.
 @app.get('/api/mau-excel-don-vi')
-def agency_template(request:Request,agency:str='',db=Depends(getdb)):
+def agency_template(request:Request,agency:str='',year:int=2026,include_data:bool=False,db=Depends(getdb)):
     u=auth(request,db)
     code=managed_agency(u,agency or (u.agency if u.role!='admin' else 'VPDU'))
+    plans33.year_check(year)
     path=ROOT.parent/'agency_templates'/f'BINH_MINH_{code}_52_TUAN_2025_2030.xlsx'
     if not path.exists():raise HTTPException(404,'Chưa có biểu Excel cho đơn vị này')
-    return FileResponse(path,filename=path.name,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    targets={}
+    entries={}
+    if include_data:
+        targets={t.code:t.value for t in db.scalars(select(Target).where(Target.year==year)).all()
+                 if plans33.eligible(t.code,METRICS.get(t.code)) and METRICS[t.code]['agency_code']==code}
+        entries={(e.week,e.code):e.value for e in db.scalars(select(Entry).where(Entry.year==year,Entry.agency==code)).all()}
+    try:
+        output=plans33_excel.make_workbook(path,code,year,METRICS,targets,entries,plans33.eligible)
+    except ValueError as exc:raise HTTPException(422,str(exc))
+    filename=f'BINH_MINH_{code}_{year}_V33'+('_DU_LIEU' if include_data else '_TRONG')+'.xlsx'
+    return StreamingResponse(output,media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition':f'attachment; filename="{filename}"'})
 
 @app.get('/api/excel-agencies')
 def excel_agencies(request:Request,db=Depends(getdb)):
